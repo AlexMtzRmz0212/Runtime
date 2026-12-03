@@ -3,15 +3,15 @@ import { mapLimit } from "../http";
 import type { RawShow } from "../merge";
 import type { Episode } from "../types";
 import { episodesSource, notion, showsSource, type NotionAny } from "../notion/client";
-import { SHOW } from "../notion/schema";
+import { EPISODE, SHOW } from "../notion/schema";
 import { newEpisodeToProperties, newShowToProperties, pageToEpisode, pageToShow, showPatchToProperties, watchedToProperties, watchingToProperties } from "../notion/mapper";
 import type { Store } from "./types";
 
-async function queryAll(dataSourceId: string): Promise<NotionAny[]> {
+async function queryAll(dataSourceId: string, filter?: NotionAny): Promise<NotionAny[]> {
   const pages: NotionAny[] = [];
   let cursor: string | undefined;
   do {
-    const res: NotionAny = await notion().dataSources.query({ data_source_id: dataSourceId, page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) });
+    const res: NotionAny = await notion().dataSources.query({ data_source_id: dataSourceId, page_size: 100, ...(filter ? { filter } : {}), ...(cursor ? { start_cursor: cursor } : {}) });
     pages.push(...(res.results as NotionAny[]).filter((p) => p.object === "page"));
     cursor = res.has_more ? (res.next_cursor as string) : undefined;
   } while (cursor);
@@ -46,10 +46,11 @@ export const notionStore: Store = {
     return (await queryAll(dataSourceId)).map((p) => pageToShow(p, titleProp)).filter((s) => s.name);
   },
 
-  async listEpisodes(): Promise<Episode[]> {
+  async listEpisodes(showPageIds): Promise<Episode[]> {
     const source = await episodesSource();
     if (!source) return [];
-    return (await queryAll(source.dataSourceId)).map((p) => pageToEpisode(p, source.titleProp)).filter((e): e is Episode => Boolean(e));
+    const filter = showPageIds && { or: showPageIds.map((id) => ({ property: EPISODE.show.name, relation: { contains: id } })) };
+    return (await queryAll(source.dataSourceId, filter)).map((p) => pageToEpisode(p, source.titleProp)).filter((e): e is Episode => Boolean(e));
   },
 
   async updateShows(pageIds, patch) {

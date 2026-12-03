@@ -9,7 +9,8 @@ export interface Store {
   choices(): Promise<{ genres: string[]; types: string[] }>;
   /** Raw rows: duplicates are merged one level up (library.ts). */
   listShows(): Promise<RawShow[]>;
-  listEpisodes(): Promise<Episode[]>;
+  /** Every episode, or only those of the given show rows. */
+  listEpisodes(showPageIds?: string[]): Promise<Episode[]>;
   /** Apply the same edit to every row of a (merged) show. */
   updateShows(pageIds: string[], patch: ShowPatch): Promise<void>;
   setWatched(episodePageIds: string[], watched: boolean, date: string | null): Promise<void>;

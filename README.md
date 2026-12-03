@@ -20,7 +20,7 @@ Progress is counted from the Episodes rows. A show without any (yet) falls back 
 1. Create an internal integration at <https://www.notion.so/profile/integrations>.
 2. In Notion, create an empty database called **Episodes**. Share it **and TV Shows** with the integration (`...` menu, *Connections*). The app adds the missing columns itself on first load.
 3. `copy .env.example .env.local` and fill it in: `NOTION_TOKEN`, `SHOWS_DATABASE_ID`, `EPISODES_DATABASE_ID` (the 32-character part of each database URL), `APP_PASSWORD`, and `SESSION_SECRET` (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`).
-4. `npm install`, then `npm run dev` (or `DEV.bat`, which also opens the site in an incognito Chrome window) and open <http://localhost:3000>.
+4. `npm install`, then `npm run dev` (or `DEV.bat`, which also opens the site in an incognito Chrome window) and open <http://localhost:3005>.
 
 Without the Notion variables the pages show a setup error that names the missing one.
 

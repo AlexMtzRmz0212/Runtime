@@ -4,7 +4,7 @@ import { toPublicEpisode, toPublicShow, type Episode, type Show } from "@/lib/ty
 
 describe("public showcase", () => {
   it("only the read-only pages are open to visitors", () => {
-    for (const p of ["/", "/finishers", "/top", "/login", "/api/me", "/api/shows-index", "/show/breaking-bad"]) expect(isPublicPath(p)).toBe(true);
+    for (const p of ["/", "/top", "/login", "/api/me", "/api/shows-index", "/show/breaking-bad"]) expect(isPublicPath(p)).toBe(true);
     for (const p of ["/add", "/api/shows", "/api/shows/breaking-bad", "/api/episodes", "/api/episodes/watching", "/showcase"]) expect(isPublicPath(p)).toBe(false);
   });
 

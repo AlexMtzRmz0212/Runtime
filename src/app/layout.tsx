@@ -2,9 +2,11 @@ import type { Metadata, Viewport } from "next";
 import { Archivo, Big_Shoulders, Martian_Mono } from "next/font/google";
 import Link from "next/link";
 import { preconnect } from "react-dom";
+import { ContinuePeek } from "@/components/ContinuePeek";
 import { IntroSeen } from "@/components/IntroSeen";
 import { ThemeGuard } from "@/components/ThemeGuard";
 import { OwnerNav } from "@/components/OwnerNav";
+import { Scenery } from "@/components/race/Scenery";
 import { Toaster } from "@/components/Toaster";
 import { Strip } from "@/components/race/Strip";
 import "./globals.css";
@@ -19,7 +21,9 @@ export const viewport: Viewport = {
 };
 
 // Big Shoulders (condensed street signage) for titles and race-bib figures, Archivo for text, Martian Mono only for timing digits.
-const display = Big_Shoulders({ subsets: ["latin", "latin-ext"], axes: ["opsz"], variable: "--font-shoulders", display: "swap" });
+// Next has no size measurements for Big Shoulders, so it can't build a matched fallback and would warn on every render;
+// naming the fallback ourselves stops it looking for them.
+const display = Big_Shoulders({ subsets: ["latin", "latin-ext"], axes: ["opsz"], variable: "--font-shoulders", display: "swap", adjustFontFallback: false, fallback: ["Arial Narrow"] });
 const sans = Archivo({ subsets: ["latin", "latin-ext"], axes: ["wdth"], variable: "--font-archivo", display: "swap" });
 const mono = Martian_Mono({ subsets: ["latin"], axes: ["wdth"], variable: "--font-martian", display: "swap" });
 
@@ -44,7 +48,6 @@ function BibMark() {
 
 const links = [
   { href: "/", label: "Library" },
-  { href: "/finishers", label: "Finishers" },
   { href: "/top", label: "Top" },
 ];
 
@@ -57,6 +60,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: HEAD_SCRIPT }} />
       </head>
       <body>
+        <Scenery />
         <a href="#main" className="skip-link">
           Skip to content
         </a>
@@ -87,6 +91,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </div>
           </div>
         </footer>
+        <ContinuePeek />
         <Toaster />
         <IntroSeen />
         <ThemeGuard />

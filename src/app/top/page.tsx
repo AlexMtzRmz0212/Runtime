@@ -60,7 +60,7 @@ export default async function Top() {
             <thead>
               <tr>
                 <th scope="col" className="w-[88px]">Pos</th>
-                <th scope="col" className="w-[72px]">Bib</th>
+                <th scope="col" className="w-[112px]">Bib</th>
                 <th scope="col">Show</th>
                 <th scope="col" className="num">
                   Time<span className="res-unit">h:min</span>

@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { fail } from "@/lib/api";
-import { episodesByShow, getLibrary, invalidateLibrary } from "@/lib/library";
+import { patchLibrary, readShow, withWrites } from "@/lib/library";
 import { airedAllWatched, isUpTo, syncFields } from "@/lib/progress";
 import { getStore } from "@/lib/store";
 import { getShow, isStillRunning } from "@/lib/tvmaze";
@@ -21,11 +21,10 @@ export async function PATCH(request: Request) {
     if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
     const { show: slug, season, episodes: numbers, upTo, watched, date } = parsed.value;
 
-    const library = await getLibrary({ fresh: true });
-    const show = library.shows.find((s) => s.slug === slug);
-    if (!show) return NextResponse.json({ error: "Show not found" }, { status: 404 });
+    const found = await readShow(slug);
+    if (!found) return NextResponse.json({ error: "Show not found" }, { status: 404 });
+    const { show, episodes: all } = found;
 
-    const all = episodesByShow(library.episodes).get(show.pageId) ?? [];
     const inScope = (e: (typeof all)[number]) => (upTo ? isUpTo(e, upTo.season, upTo.episode) : (season === undefined || e.season === season) && (!numbers || numbers.includes(e.episode)));
     const targets = all.filter((e) => inScope(e) && e.watched !== watched);
     if (all.length === 0) return NextResponse.json({ error: "This show has no episodes yet" }, { status: 404 });
@@ -39,9 +38,12 @@ export async function PATCH(request: Request) {
       const day = today();
       const running = airedAllWatched(after, day) && show.tvmazeId ? isStillRunning((await getShow(show.tvmazeId).catch(() => undefined))?.status) : false;
       const patch = syncFields(show, after, await store.statusOptions(), { today: day, running });
-      if (Object.keys(patch).length > 0) await store.updateShows(show.pageIds, patch);
+      // Only the columns that actually change are worth a write.
+      const moved = Object.fromEntries(Object.entries(patch).filter(([key, value]) => show[key as keyof typeof show] !== value));
+      if (Object.keys(moved).length > 0) await store.updateShows(show.pageIds, moved);
+      const written = { watched, watchedDate: watched && date ? date : undefined, watching: false };
+      patchLibrary((l) => withWrites(l, slug, changed, written, moved));
     }
-    invalidateLibrary();
     revalidatePath("/", "layout");
     return NextResponse.json({ changed: targets.length });
   } catch (error) {

@@ -2,10 +2,11 @@
 
 import { Check, Play } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { duration, hours } from "@/lib/distance";
 import { dayLabel, plural } from "@/lib/format";
 import { aired, episodeLabel, isUpTo, seasonsOf, sortEpisodes } from "@/lib/progress";
+import { localDay, SAVE_FAILED, sendPatch } from "@/lib/tick";
 import type { PublicEpisode } from "@/lib/types";
 import { Spinner } from "./Progress";
 import { RunProvider } from "./RunState";
@@ -17,23 +18,16 @@ import { MileMarker } from "./race/MileMarker";
 import { Stopwatch } from "./race/Stopwatch";
 import { Strip } from "./race/Strip";
 
-const localDay = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in the browser's time zone
 const key = (e: { season: number; episode: number }) => `${e.season}-${e.episode}`;
 const seasonName = (season: number) => (season === 0 ? "Specials" : `Season ${season}`);
 const seasonShort = (season: number) => (season === 0 ? "Sp" : `S${season}`);
 const named = (e: PublicEpisode) => e.title && e.title !== `Episode ${e.episode}`;
-const SAVE_FAILED = "Couldn't save that. Try again.";
 /** Episodes listed under the next one in the feed. */
 const QUEUE = 3;
 
 type Change = { season: number; episodes?: number[]; upTo?: { season: number; episode: number }; watched: boolean };
 /** What follows a save that went through: seasons to announce, and whether the whole show is done. */
 type Effects = { cleared: number[]; finish?: Finish };
-
-async function send(url: string, body: object) {
-  const res = await fetch(url, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? SAVE_FAILED);
-}
 
 /** The bib number, split-flap style: when it changes the old one leaves upward and the new one rises from below. */
 function SplitFlap({ value }: { value: string }) {
@@ -85,10 +79,23 @@ export function EpisodeBoard({
   const owner = useOwner();
   const router = useRouter();
   const [episodes, setEpisodes] = useState(initial);
-  // The page re-renders on the server after every save (and after a status change marks episodes); follow what it sends.
-  useEffect(() => setEpisodes(initial), [initial]);
+  // Ticks show at once and are saved one after another behind; `pending` counts the ones not in Notion yet.
+  const [pending, setPending] = useState(0);
+  const waiting = useRef(0);
+  const queued = useRef(Promise.resolve());
+  const busy = pending > 0;
+  // The page re-renders on the server after every save (and after a status change marks episodes); follow what it sends,
+  // but not while ticks are still on their way, or they would flicker back.
+  useEffect(() => {
+    if (waiting.current === 0) setEpisodes(initial);
+  }, [initial]);
+  useEffect(() => {
+    if (!busy) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [busy]);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
   // After ticking episodes: which ones, so one click can take them back.
   const [undo, setUndo] = useState<PublicEpisode[] | null>(null);
   // Episodes the last tick changed (their check pops in), and seasons it cleared (their plate stamps).
@@ -112,31 +119,44 @@ export function EpisodeBoard({
   // it again folds them away.
   const [current, setCurrent] = useState<number | null>(null);
 
-  async function save(before: PublicEpisode[], after: PublicEpisode[], request: () => Promise<void>, marked: PublicEpisode[] = [], effects?: Effects) {
+  /** Run a request after the ones already waiting; once the last is through, fetch what Notion has now. */
+  function enqueue(request: () => Promise<void>) {
+    setPending(++waiting.current);
+    queued.current = queued.current.then(async () => {
+      try {
+        await request();
+      } finally {
+        setPending(--waiting.current);
+        if (waiting.current === 0) router.refresh();
+      }
+    });
+  }
+
+  function save(before: PublicEpisode[], after: PublicEpisode[], request: () => Promise<void>, marked: PublicEpisode[] = [], effects?: Effects) {
     setEpisodes(after);
     setError("");
     setUndo(null);
-    setBusy(true);
-    try {
-      await request();
-      if (marked.length > 0) setUndo(marked);
-      // Only a save that went through is announced.
-      for (const n of effects?.cleared ?? []) {
-        const total = seasonsOf(after).find((s) => s.season === n)?.total ?? 0;
-        toast({
-          title: n === 0 ? "Specials cleared" : `Split ${n} cleared`,
-          body: `${seasonName(n)} done.${minutes ? ` ${hours(minutes * total)} run.` : ""}`,
-          icon: <MileMarker label={seasonShort(n)} size="sm" done />,
-        });
+    enqueue(async () => {
+      try {
+        await request();
+        if (marked.length > 0) setUndo(marked);
+        // Only a save that went through is announced.
+        for (const n of effects?.cleared ?? []) {
+          const total = seasonsOf(after).find((s) => s.season === n)?.total ?? 0;
+          toast({
+            title: n === 0 ? "Specials cleared" : `Split ${n} cleared`,
+            body: `${seasonName(n)} done.${minutes ? ` ${hours(minutes * total)} run.` : ""}`,
+            icon: <MileMarker label={seasonShort(n)} size="sm" done />,
+          });
+        }
+        if (effects?.finish) fireFinish(effects.finish);
+      } catch (e) {
+        // Put back only what this save changed: later ticks stay.
+        const old = new Map(before.flatMap((ep, i) => (ep === after[i] ? [] : [[key(ep), ep] as const])));
+        setEpisodes((list) => list.map((ep) => old.get(key(ep)) ?? ep));
+        setError(e instanceof Error ? e.message : SAVE_FAILED);
       }
-      if (effects?.finish) fireFinish(effects.finish);
-      router.refresh();
-    } catch (e) {
-      setEpisodes(before);
-      setError(e instanceof Error ? e.message : SAVE_FAILED);
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   function apply(change: Change) {
@@ -157,35 +177,32 @@ export function EpisodeBoard({
 
     setPopped(new Set(after.flatMap((e, i) => (e.watched !== before[i].watched ? [key(e)] : []))));
     setStamped(cleared);
-    return save(before, after, () => send("/api/episodes", change.upTo ? { show: slug, upTo: change.upTo, watched: true } : { show: slug, season: change.season, episodes: change.episodes, watched: change.watched, date }), marked, { cleared, finish });
+    return save(before, after, () => sendPatch("/api/episodes", change.upTo ? { show: slug, upTo: change.upTo, watched: true } : { show: slug, season: change.season, episodes: change.episodes, watched: change.watched, date }), marked, { cleared, finish });
   }
 
   function toggleWatching(ep: PublicEpisode) {
     const watching = !ep.watching;
     const after = episodes.map((e) => (key(e) === key(ep) ? { ...e, watching } : e));
     setPopped(new Set());
-    return save(episodes, after, () => send("/api/episodes/watching", { show: slug, season: ep.season, episode: ep.episode, watching }));
+    return save(episodes, after, () => sendPatch("/api/episodes/watching", { show: slug, season: ep.season, episode: ep.episode, watching }));
   }
 
   /** Untick exactly the episodes the last tick marked, one request per season. */
-  async function takeBack(marked: PublicEpisode[]) {
+  function takeBack(marked: PublicEpisode[]) {
     const keys = new Set(marked.map(key));
     setEpisodes((list) => list.map((e) => (keys.has(key(e)) ? { ...e, watched: false, watchedDate: undefined } : e)));
     setPopped(new Set());
     setError("");
     setUndo(null);
-    setBusy(true);
-    try {
-      for (const season of new Set(marked.map((e) => e.season))) {
-        await send("/api/episodes", { show: slug, season, episodes: marked.filter((e) => e.season === season).map((e) => e.episode), watched: false });
+    enqueue(async () => {
+      try {
+        for (const season of new Set(marked.map((e) => e.season))) {
+          await sendPatch("/api/episodes", { show: slug, season, episodes: marked.filter((e) => e.season === season).map((e) => e.episode), watched: false });
+        }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : SAVE_FAILED);
       }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : SAVE_FAILED);
-    } finally {
-      // Whatever got through, show what Notion has now.
-      router.refresh();
-      setBusy(false);
-    }
+    });
   }
 
   if (episodes.length === 0) return null;
@@ -202,7 +219,7 @@ export function EpisodeBoard({
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-12 lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start">
         {header}
 
-        <div className="z-[var(--z-sticky)] flex flex-col gap-10 lg:sticky lg:top-[88px] lg:max-h-[calc(100vh-88px-1.5rem)]">
+        <div className="run-column" data-open={current !== null ? "" : undefined}>
           <section aria-labelledby="up-next" className="shrink-0">
             {/* The status line sits on the heading row, so it never pushes the card down while a save runs. */}
             <div className="mb-4 flex items-end justify-between gap-x-4">
@@ -247,13 +264,12 @@ export function EpisodeBoard({
                         aria-pressed={watching}
                         aria-label={`Watching ${episodeLabel(next.season, next.episode)}`}
                         title={watching ? "Mark as not started" : "Mark as started"}
-                        disabled={busy}
                         onClick={() => toggleWatching(next)}
                       >
                         <Play size={16} weight={watching ? "fill" : "regular"} aria-hidden />
                         {watching ? "Watching" : "Start"}
                       </button>
-                      <button className="btn btn-primary flex-1 sm:flex-none" disabled={busy} onClick={() => apply({ season: next.season, episodes: [next.episode], watched: true })}>
+                      <button className="btn btn-primary flex-1 sm:flex-none" onClick={() => apply({ season: next.season, episodes: [next.episode], watched: true })}>
                         <Check size={16} weight="bold" aria-hidden />
                         Watched
                       </button>
@@ -270,7 +286,6 @@ export function EpisodeBoard({
                           <button
                             className="btn btn-sm shrink-0 pointer-fine:absolute pointer-fine:top-1/2 pointer-fine:right-2 pointer-fine:-translate-y-1/2 pointer-fine:bg-panel pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:focus-visible:opacity-100"
                             title={`Mark everything up until ${episodeLabel(e.season, e.episode)} as watched`}
-                            disabled={busy}
                             onClick={() => apply({ season: e.season, upTo: { season: e.season, episode: e.episode }, watched: true })}
                           >
                             Up until here
@@ -334,7 +349,7 @@ export function EpisodeBoard({
             </div>
 
             {current !== null && (
-              <div role="region" id="season-panel" aria-labelledby={`tab-${current}`} className="season-panel mt-2 lg:min-h-48 lg:flex-1 lg:overflow-y-auto">
+              <div role="region" id="season-panel" aria-labelledby={`tab-${current}`} className="season-panel mt-2 lg:max-h-[70vh] lg:min-h-48 lg:flex-1 lg:overflow-y-auto">
                 <ol className="p-1 sm:p-2">
                   {list.map((e) => {
                     const code = episodeLabel(e.season, e.episode);
@@ -352,7 +367,6 @@ export function EpisodeBoard({
                             className="tick"
                             aria-label={`${code} ${e.title} watched`}
                             aria-pressed={e.watched}
-                            disabled={busy}
                             onClick={() => apply({ season: e.season, episodes: [e.episode], watched: !e.watched })}
                           >
                             {box}
@@ -382,7 +396,6 @@ export function EpisodeBoard({
                           <button
                             className="btn btn-sm shrink-0 pointer-fine:absolute pointer-fine:top-1/2 pointer-fine:right-2 pointer-fine:-translate-y-1/2 pointer-fine:bg-panel pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:focus-visible:opacity-100"
                             title={`Mark everything up until ${code} as watched`}
-                            disabled={busy}
                             onClick={() => apply({ season: e.season, upTo: { season: e.season, episode: e.episode }, watched: true })}
                           >
                             Up until here<span className="sr-only"> ({code})</span>
@@ -395,7 +408,6 @@ export function EpisodeBoard({
                 {owner && season && (
                   <button
                     className="btn m-3 mt-1"
-                    disabled={busy}
                     onClick={() => {
                       // Unticking throws away the watched dates, so it asks first.
                       if (allWatched && !window.confirm(`Unmark all ${plural(season.total, "episode")} of ${seasonName(season.season)}? Their watched dates will be lost.`)) return;

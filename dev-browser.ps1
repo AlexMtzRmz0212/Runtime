@@ -1,4 +1,4 @@
-param([int]$Port = 3000, [int]$DebugPort = 9224)
+param([int]$Port = 3005, [int]$DebugPort = 9224)
 
 $url = "http://localhost:$Port"
 $profileDir = Join-Path $env:LOCALAPPDATA 'TV-Shows-dev-chrome'

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "cross-env NODE_USE_SYSTEM_CA=1 next dev",
+    "dev": "cross-env NODE_USE_SYSTEM_CA=1 next dev -p 3005",
     "build": "next build",
     "start": "cross-env NODE_USE_SYSTEM_CA=1 next start",
     "lint": "tsc --noEmit",

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StatusChip } from "@/components/Bits";
 import { ChangeCover } from "@/components/ChangeCover";
@@ -17,7 +16,7 @@ import { FinishMoment } from "@/components/race/FinishMoment";
 import { Medal } from "@/components/race/Medal";
 import { bibNumbers } from "@/lib/bib";
 import { hours, minutesPerEpisode } from "@/lib/distance";
-import { dayLabel, plural, score1, yearLabel } from "@/lib/format";
+import { dayLabel, plural, posterSize, score1, yearLabel } from "@/lib/format";
 import { episodesByShow, getLibrary, type Library } from "@/lib/library";
 import { progressOf, sortEpisodes } from "@/lib/progress";
 import { getStore } from "@/lib/store";
@@ -174,7 +173,6 @@ export default async function ShowPage({ params }: Props) {
                 Finished{finishedOn && <> on <time dateTime={finishedOn} className="timing text-base">{dayLabel(finishedOn)}</time></>}.
               </p>
               {watchedCount > 0 && <p className="caption mt-1 text-muted">{plural(watchedCount, "episode")} watched</p>}
-              <Link href="/finishers" className="btn mt-4">See the finishers</Link>
             </div>
           </section>
         )}
@@ -189,6 +187,11 @@ export default async function ShowPage({ params }: Props) {
 
   return (
     <article>
+      {show.poster && (
+        <div aria-hidden="true" className="cover-wash">
+          <span style={{ backgroundImage: `url(${JSON.stringify(posterSize(show.poster, "medium"))})` }} />
+        </div>
+      )}
       {episodes.length > 0 ? (
         <EpisodeBoard slug={show.slug} name={show.name} poster={show.poster} episodes={episodes.map(toPublicEpisode)} today={day} minutes={minutesPerEpisode(found.runtime, episodes, day)} header={header} />
       ) : (

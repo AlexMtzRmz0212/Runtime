@@ -61,7 +61,7 @@ export function fireFinish(finish: Finish): void {
   } catch {}
 
   const parts = [finish.episodes ? plural(finish.episodes, "episode") : "", finish.hours ? `${finish.hours} run` : ""].filter(Boolean).join(", ");
-  const showToast = () => toast({ title: "Finish line", body: `${finish.name} complete.${parts ? ` ${parts}.` : ""}`, icon: <MiniMedal />, action: { label: "See the finishers", href: "/finishers" } });
+  const showToast = () => toast({ title: "Finish line", body: `${finish.name} complete.${parts ? ` ${parts}.` : ""}`, icon: <MiniMedal /> });
 
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     showToast();

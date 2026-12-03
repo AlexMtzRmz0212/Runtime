@@ -21,10 +21,6 @@ export default async function Home() {
   // Worked out here, on the server, and handed down as plain numbers.
   const stats = libraryStats(shows);
   const bibs = Object.fromEntries(bibNumbers(shows));
-  return (
-    <>
-      <LibraryHero stats={stats} />
-      {shows.length > 0 && <LibraryView shows={shows} bibs={bibs} />}
-    </>
-  );
+  const hero = <LibraryHero stats={stats} />;
+  return shows.length > 0 ? <LibraryView shows={shows} bibs={bibs} hero={hero} /> : hero;
 }

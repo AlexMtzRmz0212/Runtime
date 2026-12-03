@@ -4,26 +4,15 @@ import { libraryStats } from "@/lib/stats";
 import type { ShowSummary } from "@/lib/types";
 
 describe("bibNumbers", () => {
-  it("gives Top picks their rank and everyone else a three-digit number", () => {
-    const bibs = bibNumbers([{ slug: "severance", top: "01" }, { slug: "lost", top: "03" }, { slug: "the-wire" }, { slug: "ted-lasso" }]);
-    expect(bibs.get("severance")).toBe(1);
-    expect(bibs.get("lost")).toBe(3);
-    for (const slug of ["the-wire", "ted-lasso"]) {
-      const n = bibs.get(slug) as number;
-      expect(n).toBeGreaterThanOrEqual(100);
-      expect(n).toBeLessThanOrEqual(999);
-    }
+  it("gives every show, Top picks included, its length in hours and minutes", () => {
+    const bibs = bibNumbers([{ slug: "severance", runtime: 900 }, { slug: "the-wire", runtime: 3612 }, { slug: "short", runtime: 45 }]);
+    expect([...bibs.values()]).toEqual(["1500", "6012", "045"]);
   });
-  it("is stable: the same slug always wears the same number, whatever the list order", () => {
-    const a = bibNumbers([{ slug: "a" }, { slug: "b" }, { slug: "c" }]);
-    const b = bibNumbers([{ slug: "c" }, { slug: "a" }, { slug: "b" }]);
-    expect([...a]).toEqual([...b]);
-    expect(bibNumbers([{ slug: "a" }]).get("a")).toBe(a.get("a"));
+  it("shows a question mark while the length isn't known", () => {
+    expect(bibNumbers([{ slug: "ted-lasso" }]).get("ted-lasso")).toBe("?");
   });
-  it("never hands out the same number twice", () => {
-    const shows = Array.from({ length: 400 }, (_, i) => ({ slug: `show-${i}` }));
-    const numbers = [...bibNumbers(shows).values()];
-    expect(new Set(numbers).size).toBe(400);
+  it("lets shows of the same length wear the same bib", () => {
+    expect([...bibNumbers([{ slug: "a", runtime: 600 }, { slug: "b", runtime: 600 }]).values()]).toEqual(["1000", "1000"]);
   });
   it("copes with an empty library", () => {
     expect(bibNumbers([]).size).toBe(0);

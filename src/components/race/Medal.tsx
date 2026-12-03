@@ -3,8 +3,7 @@ import { posterSize } from "@/lib/format";
 /**
  * Finisher's medal on its ribbon. Usage: <Medal poster={show.poster} initial={show.name.trim().slice(0, 1).toUpperCase()} size={160} swing />.
  * `size` is the width in px (the box is 120:172). `poster` is the raw TVmaze URL; without one the initial is drawn in gold. With
- * `swing`, wrap it in a link with class "medal": hover or keyboard focus on that link swings the medal once; a press scales it .98.
- * Add class `medal-drop` and `style={{ "--i": n }}` on the wrapper for the Finishers wall entrance.
+ * `swing` the medal swings from the top of its ribbon (the finish moment).
  */
 export function Medal({ poster, initial, size, swing = false }: { poster?: string; initial: string; size: number; swing?: boolean }) {
   return (
