@@ -1,8 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- A race bib on the asphalt: paper, the course-blue band, two safety-pin holes. -->
-  <rect width="32" height="32" rx="7" fill="#1f2329"/>
-  <rect x="5" y="8" width="22" height="17" rx="2.5" fill="#f3f4f1"/>
-  <path d="M5 10.5A2.5 2.5 0 0 1 7.5 8h17a2.5 2.5 0 0 1 2.5 2.5V13H5z" fill="#5b8cff"/>
-  <circle cx="8.5" cy="21.5" r="1.4" fill="#1f2329"/>
-  <circle cx="23.5" cy="21.5" r="1.4" fill="#1f2329"/>
+  <style>
+    .band { fill: #1f3fe0; }
+    .hole { fill: #f2f1ea; }
+    @media (prefers-color-scheme: dark) {
+      .band { fill: #7a93ff; }
+      .hole { fill: #0d0f13; }
+    }
+  </style>
+  <!-- A race bib: paper, a course-blue band, two safety-pin holes. -->
+  <rect x="2" y="6" width="28" height="20" rx="2.5" fill="#f2f1ea" stroke="#101216" stroke-width="1.5"/>
+  <path class="band" d="M2.75 8.5A2.5 2.5 0 0 1 5.25 6h21.5a2.5 2.5 0 0 1 2.5 2.5V12H2.75z"/>
+  <circle class="hole" cx="6.5" cy="21.5" r="1.7" stroke="#101216" stroke-width=".8"/>
+  <circle class="hole" cx="25.5" cy="21.5" r="1.7" stroke="#101216" stroke-width=".8"/>
 </svg>

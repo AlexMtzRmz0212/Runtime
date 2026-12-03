@@ -1,42 +1,102 @@
 "use client";
 
-import { LockSimple, SignOut } from "@phosphor-icons/react";
+import { LockSimple, LockSimpleOpen, Plus, Rows, SignOut } from "@phosphor-icons/react";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { NavLink } from "./NavLink";
 import { QuickSearch } from "./QuickSearch";
+import { ThemeToggle } from "./ThemeToggle";
 import { useOwner } from "./useOwner";
 
-/** Header links plus the owner-only ones. Visitors see just a lock icon that leads to the sign-in page. */
+/**
+ * The header's two groups, placed by the .site-nav grid: nav plates, then the tool cluster (search, theme toggle, owner lock).
+ * Visitors get a lock button that leads to the sign-in page. The owner gets "Add show" and an unlocked-lock menu with Ranks and
+ * Sign out (on phones "Add show" lives in the menu).
+ */
 export function OwnerNav({ links }: { links: { href: string; label: string }[] }) {
   const owner = useOwner();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
 
   async function logout() {
     await fetch("/api/logout", { method: "POST" });
     window.location.href = "/";
   }
 
+  // The menu closes on Escape (focus goes back to its button), on a click outside, and when focus leaves it.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+      }
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, [open]);
+
   return (
     <>
-      {/* Own row under the wordmark on phones, inline from sm up. */}
-      <div className="order-last flex w-full items-center gap-6 overflow-x-auto pb-3 sm:order-none sm:w-auto sm:overflow-visible sm:pb-0">
+      <div className="nav-plates">
         {links.map((l) => (
           <NavLink key={l.href} href={l.href}>{l.label}</NavLink>
         ))}
-        {owner && <NavLink href="/ranks">Ranks</NavLink>}
-        {owner && <NavLink href="/add">Add</NavLink>}
       </div>
-      <div className="ml-auto flex items-center gap-4">
+      <div className="nav-tools">
         <QuickSearch />
+        <ThemeToggle />
+        {owner === null && <span aria-hidden="true" className="inline-block size-11" />}
         {owner === false && (
-          <Link href="/login" className="-m-2 p-2 text-muted transition-colors hover:text-text" title="Owner sign in" aria-label="Owner sign in">
-            <LockSimple size={18} aria-hidden />
+          <Link href="/login" className="btn btn-square" aria-label="Owner sign-in" title="Owner sign-in">
+            <LockSimple size={20} aria-hidden />
           </Link>
         )}
         {owner && (
-          <button onClick={logout} className="-m-2 inline-flex cursor-pointer items-center gap-1.5 p-2 text-sm text-muted transition-colors hover:text-text" aria-label="Log out">
-            <SignOut size={18} aria-hidden />
-            <span className="hidden sm:inline">Log out</span>
-          </button>
+          <>
+            <Link href="/add" className="btn btn-primary max-sm:hidden max-lg:w-11 max-lg:px-0">
+              <Plus size={16} weight="bold" aria-hidden />
+              <span className="max-lg:sr-only">Add show</span>
+            </Link>
+            <div ref={box} className="relative" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
+              <button
+                ref={button}
+                type="button"
+                className="btn btn-square"
+                aria-label="Owner menu"
+                aria-haspopup="true"
+                aria-expanded={open}
+                aria-controls="owner-menu"
+                onClick={() => setOpen((o) => !o)}
+              >
+                <LockSimpleOpen size={20} aria-hidden />
+              </button>
+              {open && (
+                <div id="owner-menu" className="menu">
+                  <Link href="/add" className="menu-item sm:hidden" onClick={() => setOpen(false)}>
+                    <Plus size={16} weight="bold" aria-hidden />
+                    Add show
+                  </Link>
+                  <Link href="/ranks" className="menu-item" onClick={() => setOpen(false)}>
+                    <Rows size={16} aria-hidden />
+                    Ranks
+                  </Link>
+                  <button type="button" className="menu-item" onClick={logout}>
+                    <SignOut size={16} aria-hidden />
+                    Sign out
+                  </button>
+                </div>
+              )}
+            </div>
+          </>
         )}
       </div>
     </>

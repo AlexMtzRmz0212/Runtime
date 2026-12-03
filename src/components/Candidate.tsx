@@ -13,17 +13,17 @@ export interface TvmazeCandidate {
   inLibrary?: string;
 }
 
-/** One TVmaze search result: poster, name, years, network. */
+/** One TVmaze search result: poster, name, years, network. Posters stay square-cornered. */
 export function CandidateInfo({ c }: { c: TvmazeCandidate }) {
   const meta = [seasonLabel(c.premiered, c.ended), c.network, c.status].filter(Boolean).join(", ");
   return (
-    <span className="flex min-w-0 items-center gap-3">
+    <span className="flex min-w-0 items-center gap-4">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {c.image ? <img src={c.image} alt="" width={40} height={56} loading="lazy" className="h-14 w-10 shrink-0 rounded object-cover" /> : <span aria-hidden className="h-14 w-10 shrink-0 rounded bg-well" />}
+      {c.image ? <img src={c.image} alt="" width={56} height={79} loading="lazy" className="aspect-[2/3] w-14 shrink-0 bg-well object-cover" /> : <span aria-hidden className="aspect-[2/3] w-14 shrink-0 bg-well" />}
       <span className="min-w-0">
-        <span className="block truncate font-semibold">{c.name}</span>
-        <span className="block truncate text-sm text-muted">{meta || "No details"}</span>
-        {c.genres.length > 0 && <span className="block truncate text-xs text-muted">{c.genres.join(", ")}</span>}
+        <span className="h3 block">{c.name}</span>
+        <span className="caption mt-1 block text-muted">{meta || "No details"}</span>
+        {c.genres.length > 0 && <span className="caption block truncate text-muted">{c.genres.join(", ")}</span>}
       </span>
     </span>
   );

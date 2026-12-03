@@ -1,6 +1,9 @@
+import { LibraryHero } from "@/components/LibraryHero";
 import { LibraryView } from "@/components/LibraryView";
 import { SetupError } from "@/components/SetupError";
+import { bibNumbers } from "@/lib/bib";
 import { getLibrary } from "@/lib/library";
+import { libraryStats } from "@/lib/stats";
 import { summarize } from "@/lib/summary";
 import type { ShowSummary } from "@/lib/types";
 
@@ -15,5 +18,13 @@ export default async function Home() {
   } catch (error) {
     return <SetupError error={error} />;
   }
-  return <LibraryView shows={shows} />;
+  // Worked out here, on the server, and handed down as plain numbers.
+  const stats = libraryStats(shows);
+  const bibs = Object.fromEntries(bibNumbers(shows));
+  return (
+    <>
+      <LibraryHero stats={stats} />
+      {shows.length > 0 && <LibraryView shows={shows} bibs={bibs} />}
+    </>
+  );
 }

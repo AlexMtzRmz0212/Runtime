@@ -2,17 +2,24 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Check } from "@phosphor-icons/react";
+import { useEffect, useRef, useState } from "react";
 import { describeRule, watchedRule } from "@/lib/fill";
 import { fillEpisodes, type FillProgress } from "@/lib/fillClient";
 import { plural } from "@/lib/format";
 import { CandidateInfo, type TvmazeCandidate } from "./Candidate";
+import { FieldError } from "./FieldError";
 import { Bar, Spinner, Steps, type Step } from "./Progress";
 
 type Stage = "creating" | "episodes" | "opening";
 
 /** Search TVmaze, pick the show, and it creates the Notion row and all its episodes in one go, showing each step as it happens. */
 export function AddFromSearch({ statusOptions, initialQuery = "" }: { statusOptions: string[]; initialQuery?: string }) {
+  // Start in the field with a mouse and keyboard; on a phone that would throw the keyboard up over the page.
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (window.matchMedia("(pointer: fine)").matches) field.current?.focus();
+  }, []);
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
   const [status, setStatus] = useState(statusOptions.includes("Want to watch") ? "Want to watch" : (statusOptions[0] ?? ""));
@@ -81,14 +88,14 @@ export function AddFromSearch({ statusOptions, initialQuery = "" }: { statusOpti
     ];
     const value = stage === "episodes" && counting ? progress.done / progress.total : stage === "opening" ? 1 : undefined;
     return (
-      <div className="max-w-2xl rounded-lg border border-border bg-panel p-5" role="status" aria-live="polite">
+      <div className="max-w-2xl border-2 border-[var(--card-edge)] bg-panel p-5" role="status" aria-live="polite">
         <div className="mb-5 flex items-center gap-3">
           <CandidateInfo c={adding} />
         </div>
         <Steps steps={steps} />
         <div className="mt-5">
           <Bar value={value} label={`Adding ${adding.name}`} />
-          <p className="mt-2 text-xs text-muted">Each episode is its own row in Notion, so long shows take a little while. Keep this page open.</p>
+          <p className="caption mt-2 text-muted">Each episode is its own row in Notion, so long shows take a little while. Keep this page open.</p>
         </div>
       </div>
     );
@@ -96,10 +103,10 @@ export function AddFromSearch({ statusOptions, initialQuery = "" }: { statusOpti
 
   return (
     <div className="max-w-2xl">
-      <form onSubmit={search} className="mb-4 flex flex-wrap items-end gap-3">
+      <form onSubmit={search} className="mb-8 flex flex-wrap items-end gap-x-4 gap-y-4">
         <label className="min-w-48 flex-1">
           <span className="label">Search TVmaze</span>
-          <input className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Severance" autoFocus />
+          <input ref={field} className="input" type="search" name="q" autoComplete="off" spellCheck={false} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Severance…" />
         </label>
         <label>
           <span className="label">Add as</span>
@@ -111,24 +118,30 @@ export function AddFromSearch({ statusOptions, initialQuery = "" }: { statusOpti
         </label>
         <button className="btn btn-primary" disabled={searching || query.trim().length < 2}>
           {searching && <Spinner onAccent />}
-          {searching ? "Searching" : "Search"}
+          {searching ? "Searching…" : "Search"}
         </button>
       </form>
 
-      {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
+      {error && <FieldError className="mb-4">{error}</FieldError>}
 
-      {results && results.length === 0 && <p className="text-muted">Nothing found for “{query}”.</p>}
+      {results && results.length === 0 && <p className="border-2 border-dashed border-field-edge p-8 text-center">Nothing found for “{query}”.</p>}
       {results && results.length > 0 && (
         <>
-          <p className="mb-3 text-sm text-muted">{describeRule(watchedRule({ status }))}</p>
-          <ul className="flex flex-col gap-2">
+          <p className="caption mb-4 text-muted">{describeRule(watchedRule({ status }))}</p>
+          <ul className="flex flex-col gap-4">
             {results.map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-panel p-3">
+              <li key={c.id} className="entry flex-wrap justify-between">
                 <CandidateInfo c={c} />
                 {c.inLibrary ? (
-                  <Link href={`/show/${c.inLibrary}`} className="btn shrink-0">In library</Link>
+                  <span className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+                    <span className="status-chip status-done sign">
+                      <Check size={16} weight="bold" aria-hidden />
+                      Added
+                    </span>
+                    <Link href={`/show/${c.inLibrary}`} className="btn btn-ghost">Open show</Link>
+                  </span>
                 ) : (
-                  <button className="btn btn-primary shrink-0" onClick={() => add(c)}>Add</button>
+                  <button type="button" className="btn btn-primary shrink-0" onClick={() => add(c)}>Add show</button>
                 )}
               </li>
             ))}

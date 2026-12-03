@@ -1,6 +1,6 @@
 "use client";
 
-import { GearSix } from "@phosphor-icons/react";
+import { GearSix, Warning, X } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { plural } from "@/lib/format";
@@ -43,7 +43,12 @@ function FillDetails({ slug }: { slug: string }) {
             {f.label}
           </button>
         ))}
-        {msg && <span role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-muted" : "text-danger"}`}>{msg.text}</span>}
+        {msg && (
+          <span role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-muted" : "field-error inline-flex items-center gap-1.5"}>
+            {!msg.ok && <Warning size={16} weight="fill" aria-hidden />}
+            {msg.text}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -60,14 +65,18 @@ export function Controls({ slug, children }: { slug: string; children: React.Rea
         <GearSix size={16} aria-hidden />
         Controls
       </button>
-      <dialog ref={dialog} aria-labelledby="controls-title" className="quick w-[min(44rem,calc(100vw-2rem))]" onClick={(e) => e.target === dialog.current && dialog.current?.close()}>
-        <div className="flex max-h-[76vh] flex-col gap-6 overflow-y-auto rounded-lg border border-border bg-panel p-5">
-          <div className="flex items-center justify-between gap-4">
-            <h2 id="controls-title" className="font-display text-xl font-bold">Controls</h2>
-            <button className="btn" onClick={() => dialog.current?.close()}>Close</button>
+      <dialog ref={dialog} aria-labelledby="controls-title" className="quick" onClick={(e) => e.target === dialog.current && dialog.current?.close()}>
+        <div className="dialog-panel w-[min(35rem,calc(100vw-2rem))]">
+          <div className="dialog-head">
+            <h2 id="controls-title" className="sign">Controls</h2>
+            <button type="button" className="dialog-close" aria-label="Close controls" onClick={() => dialog.current?.close()}>
+              <X size={20} aria-hidden />
+            </button>
           </div>
-          {children}
-          <FillDetails slug={slug} />
+          <div className="flex max-h-[min(70vh,40rem)] flex-col gap-8 overflow-y-auto p-5 [&>*+*]:border-t-2 [&>*+*]:border-dashed [&>*+*]:border-border [&>*+*]:pt-8">
+            {children}
+            <FillDetails slug={slug} />
+          </div>
         </div>
       </dialog>
     </>

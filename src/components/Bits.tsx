@@ -1,85 +1,45 @@
 import { hours } from "@/lib/distance";
 import { statusTone, type Tone } from "@/lib/format";
-import type { Distance, Progress, Split } from "@/lib/types";
+import type { Distance, Progress } from "@/lib/types";
+import { CourseLine } from "./race/CourseLine";
+import { Shoe } from "./race/Shoe";
+import { Stopwatch } from "./race/Stopwatch";
 
-const dot: Record<Tone, string> = { done: "bg-ok", active: "bg-accent", waiting: "bg-warn", want: "bg-info", idle: "bg-muted" };
+const icon: Record<Tone, React.ReactNode> = {
+  active: <Shoe />,
+  done: (
+    // Mini medal: a disc under a V ribbon.
+    <svg aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M3.5.5h3.2L8 5.5M12.5.5H9.3L8 5.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="8" cy="11" r="5" />
+    </svg>
+  ),
+  want: (
+    // Bib outline: a rectangle with two pin holes.
+    <svg aria-hidden="true" focusable="false" viewBox="0 0 16 16">
+      <rect x="1" y="3" width="14" height="10" rx="1" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="4.5" cy="10" r="1" fill="currentColor" />
+      <circle cx="11.5" cy="10" r="1" fill="currentColor" />
+    </svg>
+  ),
+  waiting: <Stopwatch />,
+  idle: <span aria-hidden="true" className="block h-[2px] w-2 bg-current" />,
+};
 
+/** A show's status as icon + the Notion status verbatim + border style, never colour alone. Usage: <StatusChip status={show.status} />. */
 export function StatusChip({ status }: { status?: string }) {
   if (!status) return null;
+  const tone = statusTone(status);
   return (
-    <span className="chip">
-      <span aria-hidden className={`size-1.5 rounded-full ${dot[statusTone(status)]}`} />
+    <span className={`status-chip status-${tone} sign`}>
+      {tone === "idle" ? <span className="grid size-4 place-items-center">{icon.idle}</span> : icon[tone]}
       {status}
     </span>
   );
 }
 
-const fill: Record<Tone, string> = { done: "bg-ok", active: "bg-accent", waiting: "bg-warn", want: "bg-info", idle: "bg-muted" };
-
-const MAX_SEASON_LABELS = 12;
-// Hard-edged stripes that mark a guess, not a colour fade.
-const HATCH = "repeating-linear-gradient(135deg, transparent 0 4px, rgb(0 0 0 / 0.25) 4px 7px)"; // taste-skill-ignore
-
-/**
- * The course line. Seasons end at split markers that poke out of the line; the "course" size also names each season
- * under it. Estimated progress is drawn striped so it never passes for a count. `run` animates the fill out once.
- */
-export function ProgressBar({
-  progress,
-  status,
-  label,
-  splits = [],
-  size = "thin",
-  onPaper = false,
-  run = false,
-}: {
-  progress: Progress;
-  status?: string;
-  label: string;
-  splits?: Split[];
-  size?: "thin" | "course";
-  onPaper?: boolean;
-  run?: boolean;
-}) {
-  const estimate = progress.source === "estimate";
-  const course = size === "course";
-  const markers = splits.filter((s) => s.end < 1);
-  const labels = course && splits.length > 1 && splits.length <= MAX_SEASON_LABELS;
-  return (
-    <div className={onPaper ? "text-ink" : "text-muted"}>
-      <div
-        role="progressbar"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={progress.percent}
-        className={`relative flex w-full items-center ${course ? "h-4" : "h-2.5"}`}
-      >
-        <div className={`w-full overflow-hidden rounded-full ${onPaper ? "bg-ink/12" : "bg-well"} ${course ? "h-2.5" : "h-1.5"}`}>
-          <div
-            className={`h-full rounded-full ${fill[statusTone(status)]} ${estimate ? "opacity-60" : ""} ${run ? "run" : ""}`}
-            style={{ width: `${progress.percent}%`, ...(estimate ? { backgroundImage: HATCH } : {}) }}
-          />
-        </div>
-        {markers.map((s) => (
-          <span key={s.season} aria-hidden className="absolute inset-y-0 w-px bg-current opacity-50" style={{ left: `${s.end * 100}%` }} />
-        ))}
-      </div>
-      {labels && (
-        <div aria-hidden className="relative mt-1 h-4 text-xs tabular-nums">
-          {splits.map((s, i) => {
-            const start = i === 0 ? 0 : splits[i - 1].end;
-            return (
-              <span key={s.season} className="absolute -translate-x-1/2" style={{ left: `${((start + s.end) / 2) * 100}%` }}>
-                {s.season === 0 ? "Sp" : `S${s.season}`}
-              </span>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
+/** The course line (see race/CourseLine.tsx for props). Kept under its old name so every page that draws progress keeps working. */
+export const ProgressBar = CourseLine;
 
 export function progressText(p: Progress): string {
   switch (p.source) {

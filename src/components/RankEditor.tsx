@@ -6,7 +6,9 @@ import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { plural } from "@/lib/format";
 import { MAX_RANKS, rankLabel, sharedRanks } from "@/lib/ranks";
+import { FieldError } from "./FieldError";
 import { Poster } from "./Poster";
+import { PosPlate } from "./PosPlate";
 import { Spinner } from "./Progress";
 
 export interface RankShow {
@@ -107,20 +109,21 @@ export function RankEditor({ list, others }: { list: RankShow[]; others: RankSho
   }
 
   return (
-    <div className="max-w-3xl">
+    <div className="max-w-4xl">
       <p role="status" className="sr-only">{said}</p>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
         <div className="min-w-0">
-          <h1 id="ranks-title" tabIndex={-1} className="page-title mb-2">Ranks</h1>
+          <h1 id="ranks-title" tabIndex={-1} className="h1">Ranks</h1>
+          <p className="body-l mt-5">Set the finishing order.</p>
           {clashes.length > 0 ? (
-            <p className="text-warn">
+            <p className="mt-2 max-w-prose text-teal">
               {clashes.map((c) => `${names(c.shows)} share place ${c.place}.`).join(" ")} Save to give each show its own place.
             </p>
           ) : (
-            <p className="text-muted">{plural(order.length, "show")} on your Top list, in the order you’d recommend them.</p>
+            <p className="caption mt-2 text-muted">{plural(order.length, "show")} on the Top list.</p>
           )}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {dirty && !busy && (
             <button
               type="button"
@@ -140,44 +143,44 @@ export function RankEditor({ list, others }: { list: RankShow[]; others: RankSho
           </button>
         </div>
       </div>
-      {msg && (
-        <p role={msg.ok ? "status" : "alert"} className={`mb-4 text-sm ${msg.ok ? "text-ok" : "text-danger"}`}>{msg.text}</p>
-      )}
+      {msg &&
+        (msg.ok ? (
+          <p role="status" className="mb-4 text-sm font-semibold text-gold-text">{msg.text}</p>
+        ) : (
+          <FieldError className="mb-4">{msg.text}</FieldError>
+        ))}
 
       {shows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border p-6 text-center text-muted">Nothing ranked yet. Add a show below to start the list.</p>
+        <p className="border-2 border-dashed border-field-edge p-8 text-center">Nothing ranked yet. Add a show below to start the list.</p>
       ) : (
-        <ol className="divide-y divide-border rounded-lg border border-border bg-panel">
+        <ol className="rank-list">
           {shows.map((s, i) => {
             const place = rankLabel(i + 1);
             const change = !s.top ? "New on the list" : s.top !== place ? `Was ${Number(s.top)}` : "";
             return (
-              <li key={s.slug} className="flex items-center gap-3 px-3 py-2.5 sm:gap-4 sm:px-4">
-                <span className="w-9 shrink-0 text-center font-display text-3xl leading-none font-black text-ok tabular-nums">
-                  <span className="sr-only">Place </span>
-                  {i + 1}
-                </span>
-                <Poster url={s.poster} name={s.name} className="hidden w-10 shrink-0 sm:block" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-bold">{s.name}</p>
-                  <p className="flex flex-wrap gap-x-3 text-sm text-muted">
+              <li key={s.slug} className="rank-row">
+                <PosPlate place={i + 1} />
+                <Poster url={s.poster} name={s.name} className="rank-poster w-10 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-lg leading-tight font-bold break-words">{s.name}</p>
+                  <p className="caption mt-1 flex flex-wrap gap-x-3 text-muted">
                     {s.meta && <span>{s.meta}</span>}
                     {change && (
                       <span className="inline-flex items-center gap-1.5 text-text">
-                        <span aria-hidden className="size-1.5 rounded-full bg-accent" />
+                        <span aria-hidden className="size-1.5 bg-primary" />
                         {change}
                       </span>
                     )}
                   </p>
                 </div>
-                <div className="flex shrink-0 gap-1.5">
-                  <button type="button" id={`rank-up-${s.slug}`} className="btn w-9 px-0" aria-label={`Move ${s.name} up`} disabled={busy || i === 0} onClick={() => move(i, -1)}>
+                <div className="rank-actions">
+                  <button type="button" id={`rank-up-${s.slug}`} className="btn btn-square" aria-label={`Move ${s.name} up`} disabled={busy || i === 0} onClick={() => move(i, -1)}>
                     <ArrowUp size={16} aria-hidden />
                   </button>
-                  <button type="button" id={`rank-down-${s.slug}`} className="btn w-9 px-0" aria-label={`Move ${s.name} down`} disabled={busy || i === shows.length - 1} onClick={() => move(i, 1)}>
+                  <button type="button" id={`rank-down-${s.slug}`} className="btn btn-square" aria-label={`Move ${s.name} down`} disabled={busy || i === shows.length - 1} onClick={() => move(i, 1)}>
                     <ArrowDown size={16} aria-hidden />
                   </button>
-                  <button type="button" id={`rank-remove-${s.slug}`} className="btn w-9 px-0" aria-label={`Take ${s.name} off the list`} disabled={busy} onClick={() => remove(i)}>
+                  <button type="button" id={`rank-remove-${s.slug}`} className="btn btn-square" aria-label={`Take ${s.name} off the list`} disabled={busy} onClick={() => remove(i)}>
                     <X size={16} aria-hidden />
                   </button>
                 </div>
@@ -187,10 +190,10 @@ export function RankEditor({ list, others }: { list: RankShow[]; others: RankSho
         </ol>
       )}
 
-      {leaving.length > 0 && <p className="mt-3 text-sm text-muted">Leaving the list when you save: {names(leaving)}.</p>}
+      {leaving.length > 0 && <p className="caption mt-3 text-muted">Leaving the list when you save: {names(leaving)}.</p>}
 
       <form
-        className="mt-6 flex max-w-xl gap-3"
+        className="mt-10 flex max-w-xl flex-wrap items-end gap-3"
         onSubmit={(e) => {
           e.preventDefault();
           const show = bySlug.get(pick);
@@ -201,10 +204,10 @@ export function RankEditor({ list, others }: { list: RankShow[]; others: RankSho
           focus("rank-pick");
         }}
       >
-        <label className="block min-w-0 flex-1">
-          <span className="sr-only">Show to add</span>
-          <select id="rank-pick" className="input" value={pick} onChange={(e) => setPick(e.target.value)} disabled={busy || order.length >= MAX_RANKS}>
-            <option value="">Choose a show to add…</option>
+        <label className="block min-w-48 flex-1">
+          <span className="label">Add a show to the list</span>
+          <select id="rank-pick" className="input" name="show" autoComplete="off" value={pick} onChange={(e) => setPick(e.target.value)} disabled={busy || order.length >= MAX_RANKS}>
+            <option value="">Choose a show…</option>
             {available.map((s) => (
               <option key={s.slug} value={s.slug}>{s.name}</option>
             ))}

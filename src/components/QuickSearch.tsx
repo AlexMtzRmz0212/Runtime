@@ -1,6 +1,6 @@
 "use client";
 
-import { MagnifyingGlass } from "@phosphor-icons/react";
+import { MagnifyingGlass, X } from "@phosphor-icons/react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { plural } from "@/lib/format";
@@ -126,34 +126,42 @@ export function QuickSearch() {
       <button
         type="button"
         onClick={open}
-        className="-m-2 inline-flex cursor-pointer items-center gap-1.5 p-2 text-muted transition-colors hover:text-text"
+        className="btn max-lg:w-11 max-lg:px-0"
         aria-label="Search the library"
         aria-keyshortcuts="Control+F Meta+F"
         title={`Search (${findKey})`}
       >
-        <MagnifyingGlass size={18} aria-hidden />
+        <MagnifyingGlass size={20} aria-hidden />
+        <kbd className="kbd font-sans">{findKey}</kbd>
       </button>
 
       <dialog
         ref={dialog}
-        aria-label="Search the library"
+        aria-labelledby="quick-title"
         className="quick"
         onClick={(e) => {
           // A click on the backdrop (the dialog element itself) closes it.
           if (e.target === dialog.current) dialog.current?.close();
         }}
       >
-        <div className="w-[min(34rem,calc(100vw-2rem))] rounded-xl border border-border bg-panel shadow-2xl">
-          <div className="border-b border-border p-3">
+        <div className="dialog-panel w-[min(40rem,calc(100vw-2rem))]">
+          <div className="dialog-head">
+            <h2 id="quick-title" className="sign">Search the library</h2>
+            <button type="button" className="dialog-close" aria-label="Close search" onClick={() => dialog.current?.close()}>
+              <X size={20} aria-hidden />
+            </button>
+          </div>
+          <div className="border-b-2 border-border p-3">
+            <label htmlFor="quick-q" className="label">Show name</label>
             <input
+              id="quick-q"
               ref={input}
-              className="input h-11 text-base"
+              className="input"
               type="search"
               name="q"
               autoComplete="off"
               spellCheck={false}
               role="combobox"
-              aria-label="Search your library"
               aria-autocomplete="list"
               aria-expanded={matches.length > 0}
               aria-controls="quick-results"
@@ -182,12 +190,12 @@ export function QuickSearch() {
                   aria-selected={i === active}
                   onClick={() => go(`/show/${s.slug}`)}
                   onMouseMove={() => setActive(i)}
-                  className={`flex cursor-pointer items-center gap-3 rounded-lg p-2 transition-colors ${i === active ? "bg-well" : ""}`}
+                  className={`flex cursor-pointer items-center gap-3 p-2 ${i === active ? "bg-well" : ""}`}
                 >
                   <Poster url={s.poster} name={s.name} className="w-9 shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{s.name}</span>
-                    <span className="block truncate text-xs text-muted">In your library{s.year ? `, ${s.year}` : ""}</span>
+                    <span className="caption block truncate text-muted">In your library{s.year ? `, ${s.year}` : ""}</span>
                   </span>
                   <StatusChip status={s.status} />
                 </li>
@@ -204,7 +212,7 @@ export function QuickSearch() {
                     <button type="button" className="btn btn-primary max-w-full" onClick={() => go(addHref)}>
                       <span className="truncate">Add “{trimmed}” as a new show</span>
                     </button>
-                    <p className="text-xs text-muted">or press Enter</p>
+                    <p className="caption text-muted">or press Enter</p>
                   </>
                 )}
               </div>

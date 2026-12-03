@@ -1,6 +1,6 @@
 "use client";
 
-import { ImageSquare } from "@phosphor-icons/react";
+import { ImageSquare, Warning, X } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { posterSize } from "@/lib/format";
@@ -67,38 +67,52 @@ export function ChangeCover({ slug }: { slug: string }) {
   return (
     <>
       <button
+        type="button"
         onClick={load}
-        className="absolute right-2 bottom-2 inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-bg/85 px-2.5 py-1.5 text-xs font-medium text-text transition-opacity hover:bg-bg focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
+        className="btn absolute right-2 bottom-2 bg-bg px-3 focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 max-sm:w-11 max-sm:px-0"
       >
-        <ImageSquare size={14} aria-hidden />
+        <ImageSquare size={16} aria-hidden />
         {/* On a phone the poster is small: just the icon. */}
         <span className="sr-only sm:not-sr-only">Change cover</span>
       </button>
-      <dialog ref={dialog} aria-label="Change cover" className="quick w-[min(40rem,calc(100vw-2rem))]" onClick={(e) => e.target === dialog.current && dialog.current?.close()}>
-        <div className="rounded-lg border border-border bg-panel p-4">
-          <p aria-live="polite" className="mb-3 text-sm text-muted">{loading ? "Loading posters from TVmaze…" : options.length ? "Pick a cover:" : error ? "" : "TVmaze has no other posters for this show."}</p>
-          {options.length > 0 && (
-            <ul className="mb-4 flex max-h-[60vh] flex-wrap gap-3 overflow-y-auto">
-              {options.map((o) => (
-                <li key={o.url}>
-                  <button
-                    type="button"
-                    onClick={() => setPicked(o.url)}
-                    aria-pressed={picked === o.url}
-                    className={`block w-24 cursor-pointer rounded-md border-2 p-0.5 text-left transition-colors ${picked === o.url ? "border-accent" : "border-transparent hover:border-muted"}`}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={posterSize(o.url, "medium")} alt="" width={210} height={295} loading="lazy" className="aspect-[2/3] w-full rounded bg-well object-cover" />
-                    <span className="mt-1 block truncate text-xs text-muted">{o.label}{o.url === current ? " (current)" : ""}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {error && <p role="alert" className="mb-3 text-sm text-danger">{error}</p>}
-          <div className="flex gap-2">
-            <button className="btn btn-primary" onClick={save} disabled={saving || !picked || picked === current}>{saving ? "Saving…" : "Use this cover"}</button>
-            <button className="btn" onClick={() => dialog.current?.close()}>Cancel</button>
+      <dialog ref={dialog} aria-labelledby="cover-title" className="quick" onClick={(e) => e.target === dialog.current && dialog.current?.close()}>
+        <div className="dialog-panel w-[min(35rem,calc(100vw-2rem))]">
+          <div className="dialog-head">
+            <h2 id="cover-title" className="sign">Change cover</h2>
+            <button type="button" className="dialog-close" aria-label="Close" onClick={() => dialog.current?.close()}>
+              <X size={20} aria-hidden />
+            </button>
+          </div>
+          <div className="p-5">
+            <p aria-live="polite" className="mb-4 text-sm text-muted">{loading ? "Loading posters from TVmaze…" : options.length ? "Pick a cover:" : error ? "" : "TVmaze has no other posters for this show."}</p>
+            {options.length > 0 && (
+              <ul className="mb-5 flex max-h-[min(50vh,28rem)] flex-wrap gap-3 overflow-y-auto p-1">
+                {options.map((o) => (
+                  <li key={o.url}>
+                    <button
+                      type="button"
+                      onClick={() => setPicked(o.url)}
+                      aria-pressed={picked === o.url}
+                      className={`block w-24 cursor-pointer border-2 p-1 text-left ${picked === o.url ? "border-primary bg-primary/10" : "border-border"}`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={posterSize(o.url, "medium")} alt="" width={210} height={295} loading="lazy" className="aspect-[2/3] w-full bg-well object-cover" />
+                      <span className="caption mt-1 block truncate text-muted">{o.label}{o.url === current ? " (current)" : ""}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {error && (
+              <p role="alert" className="field-error mb-4 flex items-center gap-1.5">
+                <Warning size={16} weight="fill" aria-hidden />
+                {error}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-3">
+              <button className="btn btn-primary" onClick={save} disabled={saving || !picked || picked === current}>{saving ? "Saving…" : "Use this cover"}</button>
+              <button className="btn" onClick={() => dialog.current?.close()}>Cancel</button>
+            </div>
           </div>
         </div>
       </dialog>

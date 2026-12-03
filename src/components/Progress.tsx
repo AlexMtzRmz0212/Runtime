@@ -1,8 +1,9 @@
 import { Check } from "@phosphor-icons/react";
+import { Stopwatch } from "./race/Stopwatch";
 
-/** A small spinning ring. Keeps still (but stays visible) for people who prefer reduced motion. */
-export function Spinner({ onAccent = false }: { onAccent?: boolean }) {
-  return <span aria-hidden className={`${onAccent ? "spinner spinner-on-accent" : "spinner"} inline-block size-4 shrink-0 rounded-full`} />;
+/** The loading indicator: a stopwatch whose hand turns. Keeps still (hand at 45deg, still visible) with reduced motion. Takes the text colour. */
+export function Spinner({ onAccent: _onAccent = false }: { onAccent?: boolean }) {
+  return <Stopwatch spin className="size-4 shrink-0" />;
 }
 
 /** value 0..1 fills the bar; no value shows a sweeping bar for "working, length unknown". */
@@ -15,12 +16,12 @@ export function Bar({ value, label }: { value?: number; label: string }) {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={known ? Math.round(value * 100) : undefined}
-      className="relative h-2 w-full overflow-hidden rounded-full bg-well"
+      className="relative h-2 w-full overflow-hidden bg-well"
     >
       {known ? (
-        <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${Math.max(2, value * 100)}%` }} />
+        <div className="h-full bg-primary transition-[width] duration-300" style={{ width: `${Math.max(2, value * 100)}%` }} />
       ) : (
-        <div className="bar-sweep absolute inset-y-0 w-1/3 rounded-full bg-accent" />
+        <div className="bar-sweep absolute inset-y-0 w-1/3 bg-primary" />
       )}
     </div>
   );
@@ -42,16 +43,16 @@ export function Steps({ steps }: { steps: Step[] }) {
         <li key={s.label} className="flex items-start gap-3" aria-current={s.state === "active" ? "step" : undefined}>
           <span className="mt-0.5 grid size-5 shrink-0 place-items-center">
             {s.state === "done" ? (
-              <span className="grid size-5 place-items-center rounded-full bg-ok/20 text-ok"><Check size={12} weight="bold" aria-hidden /></span>
+              <span className="grid size-5 place-items-center rounded-full bg-gold text-ink"><Check size={12} weight="bold" aria-hidden /></span>
             ) : s.state === "active" ? (
               <Spinner />
             ) : (
-              <span aria-hidden className="size-3 rounded-full border border-border" />
+              <span aria-hidden className="size-3 rounded-full border-2 border-field-edge" />
             )}
           </span>
           <span className="min-w-0">
             <span className={`block text-sm ${s.state === "pending" ? "text-muted" : "text-text"} ${s.state === "active" ? "font-semibold" : ""}`}>{s.label}</span>
-            {s.state === "active" && s.detail && <span className="block text-xs text-muted tabular-nums">{s.detail}</span>}
+            {s.state === "active" && s.detail && <span className="caption block text-muted tabular-nums">{s.detail}</span>}
           </span>
         </li>
       ))}

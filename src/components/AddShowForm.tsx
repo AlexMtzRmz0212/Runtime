@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { plural } from "@/lib/format";
+import { FieldError } from "./FieldError";
 
 const TYPES = ["TV Series", "Mini Series", "Saga", "Anime", "Film Series"];
 
@@ -14,6 +15,11 @@ function parseCounts(text: string): number[] | null {
 }
 
 export function AddShowForm({ statusOptions }: { statusOptions: string[] }) {
+  // Start in the field with a mouse and keyboard; on a phone that would throw the keyboard up over the page.
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (window.matchMedia("(pointer: fine)").matches) field.current?.focus();
+  }, []);
   const router = useRouter();
   const [name, setName] = useState("");
   const [type, setType] = useState("TV Series");
@@ -41,15 +47,15 @@ export function AddShowForm({ statusOptions }: { statusOptions: string[] }) {
   }
 
   return (
-    <form onSubmit={submit} className="flex max-w-xl flex-col gap-5">
+    <form onSubmit={submit} className="flex max-w-xl flex-col gap-6">
       <label>
         <span className="label">Name</span>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} autoFocus />
+        <input ref={field} className="input" name="name" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} />
       </label>
       <div className="grid grid-cols-2 gap-3">
         <label>
           <span className="label">Type</span>
-          <select className="input" value={type} onChange={(e) => setType(e.target.value)}>
+          <select className="input" name="type" autoComplete="off" value={type} onChange={(e) => setType(e.target.value)}>
             {TYPES.map((t) => (
               <option key={t}>{t}</option>
             ))}
@@ -57,7 +63,7 @@ export function AddShowForm({ statusOptions }: { statusOptions: string[] }) {
         </label>
         <label>
           <span className="label">Status</span>
-          <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <select className="input" name="status" autoComplete="off" value={status} onChange={(e) => setStatus(e.target.value)}>
             {statusOptions.map((s) => (
               <option key={s}>{s}</option>
             ))}
@@ -66,12 +72,12 @@ export function AddShowForm({ statusOptions }: { statusOptions: string[] }) {
       </div>
       <label>
         <span className="label">Episodes per season (optional)</span>
-        <input className="input" placeholder="7, 13, 13" inputMode="numeric" value={counts} onChange={(e) => setCounts(e.target.value)} aria-describedby="counts-hint" />
-        <span id="counts-hint" className="mt-1.5 block text-xs text-muted">
+        <input className="input" name="episodes-per-season" autoComplete="off" spellCheck={false} placeholder="7, 13, 13…" inputMode="numeric" value={counts} onChange={(e) => setCounts(e.target.value)} aria-describedby="counts-hint" />
+        <span id="counts-hint" className="caption mt-1.5 block text-muted">
           {parsed && parsed.length > 0 ? `${plural(parsed.length, "season")}, ${plural(total, "episode")} to create in Notion` : "Leave empty to add the show without an episode list."}
         </span>
       </label>
-      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      {error && <FieldError>{error}</FieldError>}
       <div>
         <button className="btn btn-primary" disabled={busy || !name.trim()}>{busy ? (total > 20 ? "Creating episodes…" : "Adding…") : "Add show"}</button>
       </div>

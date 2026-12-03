@@ -1,46 +1,275 @@
 @import "tailwindcss";
 
-/* Runtime: binge-watching as a marathon. The page is the road, progress is the painted course line, the show you're
-   on wears a race bib, and finishing a show earns the medal's gold. Dark only, on purpose. */
-:root {
-  color-scheme: dark;
-  --bg: #1f2329; /* asphalt */
-  --panel: #292e36;
-  --well: #171a1f; /* inset: inputs, empty course */
-  --border: #3a404b;
-  --text: #eef0f3;
-  --muted: #a0a8b6;
-  --accent: #5b8cff; /* the painted course line: In Progress */
-  --ok: #e8b84a; /* finisher's medal: Watched */
-  --info: #c9cfda; /* registered, not started: Want to watch */
-  --warn: #ff8a4c; /* traffic cone, course on hold: Waiting (caught up, next episode not out yet) */
-  --danger: #ff6b63;
-  --paper: #f3f4f1; /* race bib */
-  --ink: #16181c; /* print on the bib */
+/* Runtime: "Race day". Binge-watching is marathoning: a show is a course, an episode a step, a season a split, finishing a
+   medal. Day is the bright race-day poster, Night the same race under floodlights (designed, not inverted).
+
+   Sections
+     1. Tokens (colour, shadow, type, space, motion, z-index, textures) per theme
+     2. Tailwind theme mapping
+     3. Base
+     4. Type scale
+     5. Layout (page shell, full-bleed grid, header, footer)
+     6. Controls (btn, input, label, chip, status chip, nav plate, theme toggle, dialog)
+     7. Surfaces (hard offset shadow, card, tear-off strip, bib, safety pin, mile marker)
+     8. Race furniture (gantry, timing board, course line, pacer flag, medal, strips, hero backdrop, stopwatch)
+     9. Feedback (toaster, reveal, count-up, loaders)
+    10. Motion (everything animated lives here, inside prefers-reduced-motion: no-preference)
+    11. Accessibility media (prefers-contrast, forced-colors) */
+
+/* ------------------------------------------------------------------ 1. Tokens */
+
+/* Day (default) */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f2f1ea;
+  --panel: #ffffff;
+  --well: #e7e5da;
+  --border: #c9c6b8; /* decorative edges only, never a control edge */
+  --field-edge: #7a7666; /* input/checkbox/radio edges: 3:1 on bg and panel */
+  --text: #101216;
+  --muted: #4a4f5a;
+  --primary: #1f3fe0; /* In Progress, course paint, gantry banner */
+  --on-primary: #f2f1ea;
+  --accent: #e8401c; /* actions, pacer flag, finish tape */
+  --accent-text: #c2330f; /* accent as text under 24px */
+  --on-accent: #101216;
+  --gold: #c98f00; /* Watched fills, medal */
+  --gold-text: #8a6200; /* gold as text on bg/panel */
+  --gold-deep: #8a6200;
+  --silver: #b9bdc4;
+  --bronze: #b87333;
+  --teal: #007a6a; /* Waiting */
+  --danger: #b42318;
+  --paper: #f2f1ea; /* bib paper, both themes */
+  --ink: #101216; /* bib print, both themes */
+  --pin: #6e7480;
+  --board: #101216;
+  --board-cell: #1a1d23;
+  --board-digit: #f5b923;
+  --board-label: #a3aab7;
+  --focus: #101216;
+  --beam: transparent;
+
+  --input-bg: #ffffff;
+  --card-edge: #101216;
+  --hard-color: #101216;
+  --hard-outline: none;
+  --shadow-bib: 3px 3px 0 0 rgb(16 18 22 / 0.9), 0 14px 28px -14px rgb(16 18 22 / 0.35);
+  --backdrop: rgb(9 11 14 / 0.72);
+
+  /* Textures: paper grain (multiply) in Day, asphalt speckle (screen) in Night. */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain-opacity: 0.07;
+  --grain-blend: multiply;
+  --halftone-display: block;
+  --beam-display: none;
+
+  /* Theme-toggle plumbing: 0 = Day showing, 1 = Night showing (drives icon and label swap in CSS, no React state). */
+  --night: 0;
+  --show-day: inline;
+  --show-night: none;
 }
+
+/* Night */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0d0f13;
+  --panel: #171a20;
+  --well: #090b0e;
+  --border: #2b313b;
+  --field-edge: #606876;
+  --text: #f2f1ea;
+  --muted: #a3aab7;
+  --primary: #7a93ff;
+  --on-primary: #101216;
+  --accent: #ff6a45;
+  --accent-text: #ff6a45;
+  --on-accent: #101216;
+  --gold: #f5b923;
+  --gold-text: #f5b923;
+  --gold-deep: #b9830a;
+  --silver: #b9bdc4;
+  --bronze: #d08a4a;
+  --teal: #2fd0b8;
+  --danger: #ff7b72;
+  --paper: #f2f1ea;
+  --ink: #101216;
+  --pin: #9aa1ad;
+  --board: #050608;
+  --board-cell: #111419;
+  --board-digit: #f5b923;
+  --board-label: #a3aab7;
+  --focus: #f2f1ea;
+  --beam: rgb(255 255 255 / 0.035);
+
+  --input-bg: #090b0e;
+  --card-edge: #2b313b;
+  --hard-color: #000;
+  --hard-outline: 2px solid #2b313b;
+  --shadow-bib: 3px 3px 0 0 #000, 0 16px 32px -12px rgb(0 0 0 / 0.7);
+  --backdrop: rgb(9 11 14 / 0.72);
+
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.6' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain-opacity: 0.09;
+  --grain-blend: screen;
+  --halftone-display: none;
+  --beam-display: block;
+
+  --night: 1;
+  --show-day: none;
+  --show-night: inline;
+}
+
+/* No JavaScript (or before the head script runs): follow the system. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #0d0f13;
+    --panel: #171a20;
+    --well: #090b0e;
+    --border: #2b313b;
+    --field-edge: #606876;
+    --text: #f2f1ea;
+    --muted: #a3aab7;
+    --primary: #7a93ff;
+    --on-primary: #101216;
+    --accent: #ff6a45;
+    --accent-text: #ff6a45;
+    --on-accent: #101216;
+    --gold: #f5b923;
+    --gold-text: #f5b923;
+    --gold-deep: #b9830a;
+    --silver: #b9bdc4;
+    --bronze: #d08a4a;
+    --teal: #2fd0b8;
+    --danger: #ff7b72;
+    --paper: #f2f1ea;
+    --ink: #101216;
+    --pin: #9aa1ad;
+    --board: #050608;
+    --board-cell: #111419;
+    --board-digit: #f5b923;
+    --board-label: #a3aab7;
+    --focus: #f2f1ea;
+    --beam: rgb(255 255 255 / 0.035);
+    --input-bg: #090b0e;
+    --card-edge: #2b313b;
+    --hard-color: #000;
+    --hard-outline: 2px solid #2b313b;
+    --shadow-bib: 3px 3px 0 0 #000, 0 16px 32px -12px rgb(0 0 0 / 0.7);
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.6' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    --grain-opacity: 0.09;
+    --grain-blend: screen;
+    --halftone-display: none;
+    --beam-display: block;
+    --night: 1;
+    --show-day: none;
+    --show-night: inline;
+  }
+}
+
+/* Theme-independent tokens. */
+:root {
+  --gutter: clamp(16px, 4vw, 40px);
+  --max: 1280px;
+  --section: clamp(4rem, 2rem + 6vw, 8rem);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drop: cubic-bezier(0.34, 1.36, 0.64, 1); /* banner drop, stamp, medal */
+  --ease-toast: ease;
+  --d-press: 120ms;
+  --d-fast: 180ms;
+  --d-base: 240ms;
+  --d-slow: 420ms;
+  --d-drop: 560ms;
+  --d-run: 900ms;
+  --d-count: 1200ms;
+
+  /* z-index scale: 0 base, 1 pins/plates on cards, 10 sticky Up-next, 40 header, 50 menus and quick search,
+     60 dialogs (top layer anyway), 70 toaster, 80 celebration layer, 90 skip link. */
+  --z-pin: 1;
+  --z-sticky: 10;
+  --z-header: 40;
+  --z-menu: 50;
+  --z-dialog: 60;
+  --z-toast: 70;
+  --z-celebrate: 80;
+  --z-skip: 90;
+}
+
+/* ------------------------------------------------------------------ 2. Tailwind theme mapping */
 
 @theme inline {
   --color-bg: var(--bg);
   --color-panel: var(--panel);
   --color-well: var(--well);
   --color-border: var(--border);
+  --color-field-edge: var(--field-edge);
   --color-text: var(--text);
   --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
   --color-accent: var(--accent);
-  --color-ok: var(--ok);
-  --color-info: var(--info);
-  --color-warn: var(--warn);
+  --color-accent-text: var(--accent-text);
+  --color-on-accent: var(--on-accent);
+  --color-gold: var(--gold);
+  --color-gold-text: var(--gold-text);
+  --color-gold-deep: var(--gold-deep);
+  --color-silver: var(--silver);
+  --color-bronze: var(--bronze);
+  --color-teal: var(--teal);
   --color-danger: var(--danger);
   --color-paper: var(--paper);
   --color-ink: var(--ink);
+  --color-pin: var(--pin);
+  --color-board: var(--board);
+  --color-board-cell: var(--board-cell);
+  --color-board-digit: var(--board-digit);
+  --color-board-label: var(--board-label);
+  --color-focus: var(--focus);
+  --color-beam: var(--beam);
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-shoulders), var(--font-archivo), ui-sans-serif, sans-serif;
+  --font-mono: var(--font-martian), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  /* Radius policy: 0 for banners, boards, cards, panels, dialogs, posters; 2px for buttons, inputs, chips, plates; 6px for
+     bibs; 50% for medals and pins. Legacy "soft" sizes collapse to the policy so pages not yet redesigned stay coherent. */
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-bib: 6px;
 }
+
+/* ------------------------------------------------------------------ 3. Base */
 
 body {
   background: var(--bg);
   color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+}
+
+/* The ground: paper in Day, asphalt in Night. One fixed layer, no pointer events. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--grain);
+  background-size: 160px 160px;
+  opacity: var(--grain-opacity);
+  mix-blend-mode: var(--grain-blend);
 }
 
 @layer base {
@@ -48,6 +277,7 @@ body {
     scroll-padding-top: 5rem;
     scrollbar-gutter: stable;
     -webkit-tap-highlight-color: transparent;
+    background: var(--bg);
   }
   /* No rubber-band bounce with a mouse or trackpad. Vertical only, so the two-finger swipe back still works; touch
      screens keep pull-to-refresh. */
@@ -70,146 +300,706 @@ body {
     color: var(--text);
   }
   ::selection {
-    background: var(--accent);
-    color: var(--bg);
+    background: var(--primary);
+    color: var(--on-primary);
   }
   :focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+  main:focus {
+    outline: none;
   }
 }
+
+/* ------------------------------------------------------------------ 4. Type scale */
+
+@layer components {
+  /* display-xl: the hero word (RUNTIME, FINISHERS). */
+  .display-xl {
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: clamp(4.5rem, 1rem + 15vw, 15rem);
+    line-height: 0.82;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    font-variation-settings: "opsz" 72;
+    overflow-wrap: anywhere;
+  }
+  /* display-l: the show title. Long names (over 24 characters) add .display-l-long. */
+  .display-l {
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: clamp(2.75rem, 1rem + 6.5vw, 7.5rem);
+    line-height: 0.86;
+    letter-spacing: -0.005em;
+    text-transform: uppercase;
+    text-wrap: balance;
+    font-variation-settings: "opsz" 72;
+    overflow-wrap: anywhere;
+  }
+  .display-l-long {
+    font-size: clamp(2.25rem, 1rem + 4.5vw, 5.5rem);
+  }
+  /* numeral: bib and hero figures. */
+  .numeral {
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: clamp(3.5rem, 2rem + 6vw, 7.5rem);
+    line-height: 0.8;
+    font-variation-settings: "opsz" 72;
+    font-variant-numeric: tabular-nums;
+  }
+  .h1 {
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: clamp(3rem, 1.5rem + 6vw, 6.5rem);
+    line-height: 0.85;
+    text-transform: uppercase;
+    font-variation-settings: "opsz" 72;
+    overflow-wrap: anywhere;
+  }
+  .h2 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: clamp(2rem, 1.25rem + 2.6vw, 3.25rem);
+    line-height: 0.9;
+    letter-spacing: 0.005em;
+    text-transform: uppercase;
+    font-variation-settings: "opsz" 72;
+  }
+  .h3 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 1.625rem;
+    line-height: 0.95;
+    letter-spacing: 0.005em;
+    text-transform: uppercase;
+    font-variation-settings: "opsz" 18;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  /* sign: nav, banners, chip text. */
+  .sign {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 0.9375rem;
+    line-height: 1;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-variation-settings: "opsz" 18;
+  }
+  /* timing: mono digits only (board values, hours, dates in results, counts, episode codes). */
+  .timing {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-size: 0.9375rem;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variation-settings: "wdth" 87.5;
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+  .body-l {
+    font-size: 1.125rem;
+    line-height: 1.5;
+  }
+  .caption {
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    font-weight: 500;
+  }
+}
+
+/* ------------------------------------------------------------------ 5. Layout */
+
+@layer components {
+  /* Page shell. template.tsx wraps every page in .page-enter, a full-bleed grid: children sit in the content column (max 1280,
+     gutter each side); a child with .bleed spans the full width (hero, banners, strips). */
+  .page-enter {
+    display: grid;
+    grid-template-columns:
+      [full-start] minmax(var(--gutter), 1fr)
+      [content-start] minmax(0, var(--max))
+      [content-end] minmax(var(--gutter), 1fr)
+      [full-end];
+    align-content: start;
+    flex: 1 0 auto;
+  }
+  .page-enter > * {
+    grid-column: content;
+  }
+  .page-enter > .bleed {
+    grid-column: full;
+  }
+  .page-enter > :not(.bleed):first-child {
+    margin-top: 2rem;
+  }
+  .page-enter > :not(.bleed):last-child {
+    margin-bottom: 3rem;
+  }
+
+  /* Header: 64px row, 3px bottom edge, sticky from 640px up. */
+  .site-header {
+    position: relative;
+    z-index: var(--z-header);
+    background: var(--bg);
+    border-bottom: 3px solid var(--text);
+  }
+  @media (min-width: 640px) {
+    .site-header {
+      position: sticky;
+      top: 0;
+    }
+  }
+  .site-nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "mark tools" "plates plates";
+    align-items: center;
+    column-gap: 8px;
+    max-width: var(--max);
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+  }
+  .site-nav .wordmark {
+    grid-area: mark;
+    min-height: 56px;
+  }
+  .site-nav .nav-tools {
+    grid-area: tools;
+    min-height: 56px;
+  }
+  .site-nav .nav-plates {
+    grid-area: plates;
+    padding-bottom: 12px;
+  }
+  @media (min-width: 640px) {
+    .site-nav {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas: "mark plates tools";
+      column-gap: 24px;
+      height: 64px;
+    }
+    .site-nav .wordmark,
+    .site-nav .nav-tools {
+      min-height: 0;
+    }
+    .site-nav .nav-plates {
+      padding-bottom: 0;
+    }
+  }
+  .wordmark {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: 1.875rem;
+    line-height: 1;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    font-variation-settings: "opsz" 18;
+    color: var(--text);
+    text-decoration: none;
+    justify-self: start;
+  }
+  .nav-tools {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .nav-plates {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  @media (min-width: 640px) {
+    .nav-plates {
+      display: flex;
+      align-items: center;
+      height: 100%;
+    }
+  }
+  /* Tight header rows (a phone under 360px; 640 to 899px, where the owner's four tools share the row with the plates): a smaller
+     wordmark and, from 640, tighter plates and column gap, so nothing in the row overlaps. Touch targets stay 44px. */
+  @media (max-width: 359px) {
+    .wordmark {
+      gap: 6px;
+      font-size: 1.5rem;
+    }
+    .wordmark svg {
+      width: 22px;
+      height: auto;
+    }
+  }
+  @media (min-width: 640px) and (max-width: 899px) {
+    .site-nav {
+      column-gap: 12px;
+    }
+    .wordmark {
+      font-size: 1.5rem;
+    }
+    .nav-plates {
+      gap: 4px;
+    }
+  }
+
+  /* Nav plate: 44px on phones, 40px with the kilometre-marker post under the current one from 640px. */
+  .nav-plate {
+    position: relative;
+    display: inline-flex;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 14px;
+    border: 2px solid transparent;
+    border-radius: 2px;
+    color: var(--text);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  @media (min-width: 640px) {
+    .nav-plate {
+      height: 40px;
+    }
+  }
+  .nav-plate[aria-current="page"] {
+    background: var(--text);
+    color: var(--bg);
+  }
+  .nav-plate[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    width: 12px;
+    height: 12px;
+    margin-left: -6px;
+    background: var(--text);
+    display: none;
+  }
+  @media (min-width: 640px) {
+    .nav-plate[aria-current="page"]::after {
+      display: block;
+    }
+  }
+  .nav-plate:active {
+    transform: translateY(1px);
+  }
+  @media (min-width: 640px) and (max-width: 899px) {
+    .nav-plate {
+      padding-inline: 10px;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .nav-plate:hover {
+      border-color: var(--text);
+    }
+  }
+
+  /* Footer: the finish area. */
+  .site-footer {
+    margin-top: 1rem;
+  }
+  .site-footer-band {
+    background: var(--well);
+  }
+  .site-footer-inner {
+    max-width: var(--max);
+    margin-inline: auto;
+    padding: 48px var(--gutter) 32px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 24px;
+  }
+  /* The footer wordmark: decorative (aria-hidden in the markup). The outer box spans the content width and is a size container;
+     the word inside is sized to fill it exactly (same measure as .display-fit, RUNTIME = 3.19em) and is clipped at 0.62em so
+     only its upper part shows above the page's bottom edge. */
+  .site-footer-mark {
+    display: block;
+    width: min(100% - 2 * var(--gutter), var(--max));
+    margin-inline: auto;
+    overflow: hidden;
+    container-type: inline-size;
+    user-select: none;
+    pointer-events: none;
+  }
+  .site-footer-mark-text {
+    display: block;
+    height: 0.62em;
+    margin-left: -0.04em; /* the R's side bearing, so the ink starts at the content edge */
+    overflow: hidden;
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: clamp(5rem, 1rem + 18vw, 18rem);
+    font-size: calc(100cqi / 3.19);
+    line-height: 0.78;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    font-variation-settings: "opsz" 72;
+    color: var(--border);
+    white-space: nowrap;
+  }
+  .skip-link {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    z-index: var(--z-skip);
+    background: var(--accent);
+    color: var(--on-accent);
+    border: 2px solid var(--ink);
+    padding: 12px 18px;
+    border-radius: 2px;
+    font-weight: 700;
+    transform: translateY(-200%);
+  }
+  .skip-link:focus-visible {
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------------------ 6. Controls */
 
 @layer components {
   .btn {
-    @apply relative inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md border border-border bg-panel px-3.5 text-sm font-medium whitespace-nowrap text-text transition-colors hover:border-muted active:translate-y-px disabled:cursor-default disabled:opacity-50 disabled:hover:border-border disabled:active:translate-y-0;
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    height: 44px;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 18px;
+    border: 2px solid var(--text);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
   }
+  .btn svg {
+    width: 16px;
+    height: 16px;
+  }
+  .btn-sm {
+    height: 36px;
+    padding: 0 12px;
+  }
+  .btn:active:not(:disabled) {
+    transform: translate(2px, 2px);
+  }
+  .btn:disabled,
+  .btn[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.45;
+  }
+  .btn-ghost {
+    border-color: transparent;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .btn-danger {
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+  /* Icon-only square (44x44) for header controls. */
+  .btn-square {
+    width: 44px;
+    padding: 0;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .btn:hover:not(:disabled):not(.btn-primary) {
+      background: var(--well);
+    }
+  }
+
+  /* Primary: accent fill, ink edge, hard offset shadow (the pseudo-elements are in section 7). */
   .btn-primary {
-    @apply border-accent bg-accent text-bg hover:border-accent hover:brightness-110 disabled:hover:border-accent disabled:hover:brightness-100;
+    --hs: 3px;
+    --bw: 2px;
+    --surface: var(--accent);
+    --edge: var(--ink);
+    border-color: transparent;
+    color: var(--on-accent);
+  }
+  .btn-primary:disabled::before,
+  .btn-primary[aria-disabled="true"]::before {
+    display: none;
+  }
+  .btn-primary:active:not(:disabled) {
+    transform: translate(2px, 2px);
+  }
+  .btn-primary:active:not(:disabled)::before {
+    transform: translate(1px, 1px);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-primary:hover:not(:disabled):not(:active) {
+      transform: translate(-1px, -1px);
+    }
+    .btn-primary:hover:not(:disabled):not(:active)::before {
+      transform: translate(4px, 4px);
+    }
+  }
+
+  .label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--text);
   }
   .input {
-    @apply h-9 w-full rounded-md border border-border bg-well px-3 text-sm text-text transition-colors placeholder:text-muted focus:border-accent disabled:opacity-60;
+    display: block;
+    height: 44px;
+    width: 100%;
+    border: 2px solid var(--field-edge);
+    border-radius: 2px;
+    background: var(--input-bg);
+    color: var(--text);
+    padding: 0 12px;
+    font-family: var(--font-sans);
+    font-size: 1rem;
   }
-  .label {
-    @apply mb-1.5 block text-sm text-muted;
+  .input::placeholder {
+    color: var(--muted);
   }
-  .page-title {
-    /* A screen's name, not a poster: the bibs and figures are what's big. */
-    @apply mb-6 font-display text-[28px] leading-none font-black text-balance break-words sm:text-[32px];
+  .input:focus {
+    border-color: var(--primary);
   }
+  .input:disabled {
+    opacity: 0.6;
+  }
+  textarea.input {
+    height: auto;
+    padding-block: 10px;
+  }
+  .field-error {
+    font-size: 0.875rem;
+    color: var(--danger);
+  }
+
+  /* Chip: genres, facts. Not interactive. */
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-xs whitespace-nowrap text-muted;
+    display: inline-flex;
+    height: 28px;
+    align-items: center;
+    padding: 0 10px;
+    border: 2px solid var(--border);
+    border-radius: 2px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  /* Status chip: icon + verbatim Notion status + border style, never colour alone. */
+  .status-chip {
+    display: inline-flex;
+    height: 28px;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px 0 8px;
+    border: 2px solid var(--border);
+    border-radius: 2px;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+  .status-chip svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+  }
+  .status-active {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+  .status-done {
+    border-color: var(--text);
+    background: var(--gold);
+    color: var(--ink);
+  }
+  .status-want {
+    border-style: dashed;
+    border-color: var(--field-edge);
+    color: var(--text);
+  }
+  .status-waiting {
+    border-style: double;
+    border-width: 4px;
+    border-color: var(--teal);
+    color: var(--teal);
+    padding-inline: 6px 8px;
+  }
+
+  /* Theme toggle: 44x44 switch. Sun and floodlight swap by rotation, driven by --night so no React state is needed. */
+  .theme-toggle {
+    position: relative;
+    display: inline-flex;
+    height: 44px;
+    min-width: 44px;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 10px;
+    border: 2px solid var(--text);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--text);
+  }
+  .theme-toggle:active {
+    transform: translate(2px, 2px);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .theme-toggle:hover {
+      background: var(--well);
+    }
+  }
+  .tt-icon {
+    position: relative;
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+  .tt-icon svg {
+    position: absolute;
+    inset: 0;
+    width: 20px;
+    height: 20px;
+  }
+  .tt-sun {
+    opacity: calc(1 - var(--night));
+    transform: rotate(calc(var(--night) * 90deg));
+  }
+  .tt-flood {
+    opacity: var(--night);
+    transform: rotate(calc((1 - var(--night)) * -90deg));
+  }
+  .tt-label {
+    display: none;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1;
+    min-width: 2.75ch;
+  }
+  @media (min-width: 1024px) {
+    .tt-label {
+      display: inline-block;
+    }
+    .tt-label-day {
+      display: var(--show-day);
+    }
+    .tt-label-night {
+      display: var(--show-night);
+    }
+  }
+
+  .kbd {
+    display: none;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  @media (min-width: 1024px) {
+    .kbd {
+      display: inline;
+    }
+  }
+
+  /* Header menu (owner). */
+  .menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    z-index: var(--z-menu);
+    min-width: 12rem;
+    padding: 6px;
+    border: 2px solid var(--text);
+    background: var(--panel);
+    box-shadow: var(--shadow-bib);
+  }
+  .menu-item {
+    display: flex;
+    width: 100%;
+    min-height: 44px;
+    cursor: pointer;
+    align-items: center;
+    gap: 10px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 2px;
+    background: transparent;
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-align: left;
+    text-decoration: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .menu-item:hover {
+      background: var(--well);
+    }
+  }
+
+  /* Owner dialogs and quick search: a native <dialog class="quick">, the panel inside it styled by .dialog-panel. */
+  .dialog-panel {
+    background: var(--panel);
+    color: var(--text);
+    border: 2px solid var(--text);
+    box-shadow: var(--shadow-bib);
+  }
+  .dialog-head {
+    display: flex;
+    min-height: 56px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 6px 0 16px;
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+  .dialog-close {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid transparent;
+    border-radius: 2px;
+    background: transparent;
+    color: inherit;
+  }
+  .dialog-close:active {
+    transform: translate(2px, 2px);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .dialog-close:hover {
+      border-color: currentColor;
+    }
+  }
+  .dialog-close:focus-visible {
+    outline-color: var(--on-primary);
   }
 }
 
-/* Waiting indicators. With reduced motion they stay still: a ring with a gap, and a bar that sits part-filled. */
-.spinner {
-  border: 2px solid var(--border);
-  border-top-color: var(--accent);
-}
-/* On the blue primary button: a dark ring so it shows against the fill. */
-.spinner-on-accent {
-  border-color: rgb(0 0 0 / 0.25);
-  border-top-color: var(--bg);
-}
-.bar-sweep {
-  left: 0;
-}
-
-/* Race bib: paper with a safety-pin hole in each corner, the road showing through. */
-.bib {
-  position: relative;
-  background: var(--paper);
-  color: var(--ink);
-}
-.bib::before,
-.bib::after {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  left: 7px;
-  right: 7px;
-  height: 8px;
-  pointer-events: none;
-  /* Hard-edged circles: the holes, not a fade. */
-  --hole: radial-gradient(circle, var(--bg) 0 2px, rgb(0 0 0 / 0.3) 2.5px 3px, transparent 3.5px); /* taste-skill-ignore */
-  background:
-    var(--hole) left center / 8px 8px no-repeat,
-    var(--hole) right center / 8px 8px no-repeat;
-}
-.bib::before {
-  top: 7px;
-}
-.bib::after {
-  bottom: 7px;
-}
-/* A bib small enough to sit in a line of text: the pins move into the corners. */
-.bib-sm::before,
-.bib-sm::after {
-  left: 1px;
-  right: 1px;
-  --hole: radial-gradient(circle, var(--bg) 0 1.25px, transparent 1.75px); /* taste-skill-ignore */
-}
-.bib-sm::before {
-  top: 0;
-}
-.bib-sm::after {
-  bottom: 0;
-}
-/* The tear-off strip at the bottom of a bib. */
-.perforated {
-  border-top: 2px dashed rgb(22 24 28 / 0.22);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .spinner {
-    animation: spin 750ms linear infinite;
-  }
-  .bar-sweep {
-    animation: sweep 1.3s cubic-bezier(0.65, 0, 0.35, 1) infinite;
-  }
-  .rise {
-    animation: rise 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-  /* Once, as Library opens: each bib's course line runs out to where you are. */
-  .run {
-    transform-origin: left;
-    animation: run 900ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both;
-  }
-  .bib {
-    transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  a.bib:hover {
-    transform: rotate(-1.2deg);
-  }
-}
-
-@keyframes run {
-  from {
-    transform: scaleX(0);
-  }
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(300%);
-  }
-}
-
-/* Quick search: a native modal dialog, near the top like a command palette. */
 dialog.quick {
   max-width: none;
   max-height: none;
@@ -220,32 +1010,2558 @@ dialog.quick {
   border: 0;
   /* The results scroll inside; the dialog itself mustn't flash a scrollbar while the panel rises in. */
   overflow: visible;
+  overscroll-behavior: contain;
 }
 dialog.quick::backdrop {
-  background: rgb(14 16 20 / 0.75);
+  background: var(--backdrop);
 }
-@media (prefers-reduced-motion: no-preference) {
-  dialog.quick[open] > * {
-    animation: rise 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+
+/* ------------------------------------------------------------------ 7. Surfaces */
+
+@layer components {
+  /* Hard offset shadow as a pseudo-element, so it can move by transform. The element is its own stacking context; ::before is
+     the shadow (behind), ::after is the surface with the edge (the element's own background stays clear). Set --surface and
+     --edge to change them; --hs is the offset; --bw is the element's own border width if it has one (transparent). */
+  .hard {
+    --hs: 4px;
+    --bw: 0px;
+    --surface: var(--panel);
+    --edge: var(--card-edge);
+    position: relative;
+    z-index: 0;
+  }
+  .hard::before,
+  .btn-primary::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--bw) * -1);
+    z-index: -2;
+    background: var(--hard-color);
+    outline: var(--hard-outline);
+    outline-offset: -2px;
+    transform: translate(var(--hs), var(--hs));
+    pointer-events: none;
+  }
+  .hard::after,
+  .btn-primary::after {
+    content: "";
+    position: absolute;
+    inset: calc(var(--bw) * -1);
+    z-index: -1;
+    background: var(--surface);
+    border: 2px solid var(--edge);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .btn-primary {
+    position: relative;
+    z-index: 0;
+  }
+
+  /* Library card: square, 2px edge, hard shadow, lifts on fine-pointer hover. */
+  .card {
+    --hs: 4px;
+    padding: 16px;
+  }
+  .card:active {
+    transform: translate(2px, 2px);
+  }
+  .card:active::before {
+    transform: translate(2px, 2px);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .card:hover:not(:active) {
+      transform: translate(-3px, -3px);
+    }
+    .card:hover:not(:active)::before {
+      transform: translate(7px, 7px);
+    }
+    .card:hover .bib {
+      --rot-x: 1.5deg;
+    }
+  }
+
+  /* Tear-off strip: dashed line on paper with a notch at each end (circles in the page colour). */
+  .tear {
+    position: relative;
+    border-top: 2px dashed rgb(16 18 22 / 0.3);
+  }
+  .tear::before,
+  .tear::after {
+    content: "";
+    position: absolute;
+    top: -7px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--bg);
+    pointer-events: none;
+  }
+  .tear::before {
+    left: -6px;
+  }
+  .tear::after {
+    right: -6px;
+  }
+
+  /* Bib: paper with print, real paper corners, safety pins up top (lg, md) and holes at the bottom corners. */
+  .bib {
+    --rot: 0deg;
+    --rot-x: 0deg;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: 6px;
+    box-shadow: var(--shadow-bib);
+    transform: rotate(calc(var(--rot) + var(--rot-x)));
+  }
+  .bib-grain {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background-image: var(--grain);
+    background-size: 160px 160px;
+    opacity: 0.1;
+    mix-blend-mode: multiply;
+  }
+  .bib-lg {
+    aspect-ratio: 4 / 3;
+    min-width: min(320px, 100%);
+    min-height: 240px;
+  }
+  .bib-md {
+    width: 56px;
+    height: 40px;
+  }
+  .bib-sm {
+    display: inline-flex;
+    height: 1.5em;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 0.5em;
+    border-radius: 3px;
+    box-shadow: none;
+    font-family: var(--font-display);
+    font-weight: 900;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    vertical-align: middle;
+  }
+  .bib-band {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 18%;
+    min-height: 7px;
+    border-top-left-radius: inherit;
+    border-top-right-radius: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding-inline: 16px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-variation-settings: "opsz" 18;
+  }
+  .bib-lg .bib-band {
+    min-height: 43px;
+    font-size: 0.9375rem;
+  }
+  .bib-md .bib-band {
+    min-height: 7px;
+    padding-inline: 0;
+  }
+  .bib-band-primary {
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+  .bib-band-gold {
+    background: var(--gold);
+    color: var(--ink);
+  }
+  .bib-band-accent {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .bib-body {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    min-height: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .bib-md .bib-body {
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: 1.375rem;
+    line-height: 1;
+    font-variation-settings: "opsz" 18;
+    font-variant-numeric: tabular-nums;
+  }
+  .bib-lg .bib-body {
+    padding: 12px 16px;
+  }
+  /* Bottom-corner holes: 3px circles in the page colour (sm: hole-only treatment, top and bottom). */
+  .bib::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    left: 7px;
+    right: 7px;
+    bottom: 7px;
+    height: 6px;
+    pointer-events: none;
+    --hole: radial-gradient(circle, var(--bg) 0 3px, transparent 3.5px);
+    background:
+      var(--hole) left center / 6px 6px no-repeat,
+      var(--hole) right center / 6px 6px no-repeat;
+  }
+  .bib-md::after {
+    left: 4px;
+    right: 4px;
+    bottom: 4px;
+  }
+  .bib-sm::before,
+  .bib-sm::after {
+    content: "";
+    position: absolute;
+    left: 1px;
+    right: 1px;
+    height: 4px;
+    pointer-events: none;
+    --hole: radial-gradient(circle, var(--bg) 0 1.25px, transparent 1.75px);
+    background:
+      var(--hole) left center / 4px 4px no-repeat,
+      var(--hole) right center / 4px 4px no-repeat;
+  }
+  .bib-sm::before {
+    top: 1px;
+  }
+  .bib-sm::after {
+    top: auto;
+    bottom: 1px;
+  }
+  .safety-pin {
+    position: absolute;
+    top: 8px;
+    z-index: 3;
+    display: block;
+    pointer-events: none;
+  }
+  .safety-pin-l {
+    left: 8px;
+    transform: rotate(-8deg);
+  }
+  .safety-pin-r {
+    right: 8px;
+    transform: rotate(8deg) scaleX(-1);
+  }
+
+  /* Mile marker: a roadside plate on a post. */
+  .mile {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .mile-plate {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    background: var(--paper);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    border-radius: 2px;
+    font-family: var(--font-display);
+    font-weight: 900;
+    line-height: 1;
+    font-variation-settings: "opsz" 18;
+    overflow: hidden;
+  }
+  .mile-md .mile-plate {
+    width: 48px;
+    height: 40px;
+    font-size: 1.375rem;
+  }
+  .mile-sm .mile-plate {
+    width: 32px;
+    height: 26px;
+    font-size: 0.9375rem;
+  }
+  .mile-post {
+    background: var(--field-edge);
+  }
+  .mile-md .mile-post {
+    width: 4px;
+    height: 20px;
+  }
+  .mile-sm .mile-post {
+    width: 3px;
+    height: 14px;
+  }
+  .mile-done-band {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 6px;
+    background: var(--gold);
+  }
+  .mile-done .mile-plate {
+    padding-top: 6px;
+  }
+  .mile-check {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
   }
 }
 
-/* Finisher medal: a ribbon in the course colours with a bib-paper stripe down the middle, cut into a V above the disc. */
-.medal-ribbon {
-  display: block;
-  width: 3.25rem;
-  height: 3.5rem;
-  background: var(--paper);
-  border-inline: 1.1rem solid var(--accent);
-  clip-path: polygon(0 0, 100% 0, 78% 100%, 22% 100%);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .medal-hang {
-    transform-origin: 50% 0;
-    transition: transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+/* ------------------------------------------------------------------ 8. Race furniture */
+
+@layer components {
+  /* Gantry: start/finish frame. Two posts, a truss, a hanging banner; children sit under the banner in the middle column. */
+  .gantry {
+    --post: 12px;
+    --pad: max(8px, calc(var(--gutter) - var(--post)));
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--post) minmax(0, 1fr) var(--post);
+    grid-template-rows: 22px auto 1fr;
+    overflow: hidden;
+    isolation: isolate;
   }
-  .medal:hover .medal-hang,
-  .medal:focus-visible .medal-hang {
-    transform: rotate(-4deg);
+  @media (max-width: 639px) {
+    .gantry {
+      --post: 8px;
+    }
+  }
+  .gantry-post {
+    grid-row: 1 / 4;
+    background: var(--text);
+    transform-origin: bottom;
+  }
+  .gantry-post-l {
+    grid-column: 1;
+  }
+  .gantry-post-r {
+    grid-column: 3;
+  }
+  .gantry-truss {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: block;
+    width: 100%;
+    height: 22px;
+    color: var(--text);
+    transform-origin: left;
+  }
+  .gantry-checker {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    align-self: start;
+    z-index: 1;
+    height: 12px;
+  }
+  .gantry-row {
+    grid-column: 2;
+    grid-row: 2;
+    padding-top: 14px;
+    margin-bottom: 32px;
+  }
+  .gantry-finish .gantry-row {
+    padding-top: 26px;
+  }
+  .gantry-drop {
+    position: relative;
+    width: min(100% - 48px, 920px);
+    margin-inline: auto;
+  }
+  .gantry-hanger {
+    position: absolute;
+    top: -14px;
+    width: 3px;
+    height: 14px;
+    background: var(--text);
+  }
+  .gantry-banner {
+    position: relative;
+    background: var(--primary);
+    color: var(--on-primary);
+    padding: 12px 56px;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 50%, 100% 100%, 0 100%, 22px 50%);
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: clamp(1.25rem, 0.9rem + 1.6vw, 2.25rem);
+    line-height: 1;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    text-align: center;
+    font-variation-settings: "opsz" 72;
+  }
+  .gantry-finish .gantry-banner {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .gantry-chev {
+    position: absolute;
+    top: 50%;
+    width: 42px;
+    height: 14px;
+    margin-top: -7px;
+  }
+  .gantry-chev-l {
+    left: 24px;
+    transform: scaleX(-1);
+  }
+  .gantry-chev-r {
+    right: 24px;
+  }
+  .gantry-body {
+    grid-column: 2;
+    grid-row: 3;
+    width: 100%;
+    max-width: calc(var(--max) + 2 * var(--pad));
+    margin-inline: auto;
+    padding-inline: var(--pad);
+    min-width: 0;
+  }
+
+  /* Strips. Chevron: a repeating tile masked by its own shape, coloured by currentColor. Checker: hard-stop conic squares. */
+  .strip-chevron {
+    display: block;
+    color: var(--accent);
+    background-color: currentColor;
+    -webkit-mask: var(--chevron-mask) 0 0 / var(--tile) var(--tile) repeat-x;
+    mask: var(--chevron-mask) 0 0 / var(--tile) var(--tile) repeat-x;
+    --chevron-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M0 0h6l8 8-8 8H0l8-8z'/%3E%3C/svg%3E");
+  }
+  .strip-checker {
+    display: block;
+    background: conic-gradient(var(--ink) 25%, var(--paper) 0 50%, var(--ink) 0 75%, var(--paper) 0) 0 0 / var(--tile) var(--tile);
+  }
+
+  /* Hero backdrop: halftone field (Day) or two floodlight beams (Night), inside an overflow-hidden box. */
+  .hero-backdrop {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: -1;
+  }
+  .halftone {
+    position: absolute;
+    inset: 0;
+    display: var(--halftone-display);
+    background: radial-gradient(circle, var(--text) 0 1.1px, transparent 1.5px) 0 0 / 7px 7px;
+    opacity: 0.14;
+    clip-path: polygon(38% 100%, 100% 22%, 100% 100%);
+  }
+  .beam {
+    position: absolute;
+    top: 0;
+    width: 70vw;
+    height: 100%;
+    display: var(--beam-display);
+    background: var(--beam);
+    clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+    transform-origin: top center;
+  }
+  .beam-l {
+    left: -18vw;
+    transform: rotate(14deg);
+  }
+  .beam-r {
+    right: -18vw;
+    transform: rotate(-14deg);
+  }
+
+  /* Timing board: a black frame, amber digits on dark cells, labels in Archivo. */
+  .board {
+    background: var(--board);
+    padding: 6px;
+  }
+  .board-grid {
+    display: grid;
+    gap: 2px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .board-cell {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 16px;
+    min-width: 0;
+    min-height: 112px;
+    padding: 16px 16px 14px;
+    background: var(--board-cell);
+  }
+  .board-hero {
+    grid-column: span 2;
+    min-height: 136px;
+  }
+  .board-label {
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    font-weight: 600;
+    color: var(--board-label);
+  }
+  .board-value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    color: var(--board-digit);
+  }
+  .board-value .timing {
+    font-size: clamp(1.75rem, 1rem + 2.4vw, 3rem);
+    color: var(--board-digit);
+  }
+  .board-hero .board-value .timing {
+    font-size: calc(clamp(1.75rem, 1rem + 2.4vw, 3rem) * 1.4);
+  }
+  .board-unit {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--board-label);
+  }
+  .board-caption {
+    padding: 8px 10px 4px;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    font-weight: 500;
+    color: var(--board-label);
+  }
+  .board-cell-last {
+    grid-column: span var(--last-sm, 1);
+  }
+  @media (min-width: 640px) {
+    .board-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .board-hero {
+      grid-column: span 3;
+    }
+    .board-cell-last {
+      grid-column: span var(--last-md, 1);
+    }
+  }
+  @media (min-width: 1024px) {
+    .board-grid.has-hero {
+      grid-template-columns: 2fr repeat(var(--rest), minmax(0, 1fr));
+    }
+    .board-grid:not(.has-hero) {
+      grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+    }
+    .board-hero {
+      grid-column: span 1;
+    }
+    .board-cell-last {
+      grid-column: span 1;
+    }
+  }
+
+  /* Course line. */
+  .cl {
+    position: relative;
+    width: 100%;
+    color: var(--muted);
+    --cl-track: var(--well);
+    --cl-lane: var(--field-edge);
+    --cl-tick: var(--text);
+  }
+  .cl-paper {
+    --cl-track: rgb(16 18 22 / 0.12);
+    --cl-lane: #7a7666;
+    --cl-tick: var(--ink);
+    color: var(--ink);
+    /* The pacer flag is drawn in --text and --bg: on a paper bib those are the ink and the paper, in both themes. */
+    --text: var(--ink);
+    --bg: var(--paper);
+  }
+  .cl-course {
+    container-type: inline-size;
+    container-name: cl;
+  }
+  .cl-row {
+    display: flex;
+    align-items: center;
+  }
+  .cl-track {
+    position: relative;
+    flex: 1 1 auto;
+    background: var(--cl-track);
+    height: 6px;
+  }
+  .cl-course .cl-track {
+    height: 14px;
+  }
+  .cl-lane {
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: 2px;
+    margin-top: -1px;
+    background: repeating-linear-gradient(90deg, var(--cl-lane) 0 10px, transparent 10px 18px);
+  }
+  .cl-clip {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .cl-fill {
+    position: absolute;
+    inset: 0;
+    transform: translateX(calc((var(--p) - 100) * 1%));
+    /* A 2px cap marks the done edge even where the fill colour is close to the track (Day gold on the well is 2.2:1). */
+    box-shadow: inset -2px 0 0 var(--cl-tick);
+  }
+  .cl-tick {
+    position: absolute;
+    top: 50%;
+    width: 2px;
+    height: 10px;
+    margin: -5px 0 0 -1px;
+    background: var(--cl-tick);
+    opacity: 0.5;
+  }
+  .cl-course .cl-tick {
+    height: 22px;
+    margin-top: -11px;
+  }
+  .cl-plates {
+    position: relative;
+    height: 60px;
+  }
+  /* One slot per season, as wide as that season's share of the line and its own size container: the full plate (48px + 6px air)
+     shows when the slot is at least 54px wide, the compact one (32px + 6px) from 38px, and nothing below that. */
+  .cl-slot {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    container-type: inline-size;
+    container-name: slot;
+  }
+  .cl-plate {
+    position: absolute;
+    left: 50%;
+    display: none;
+    transform: translateX(-50%);
+  }
+  .cl-plate-md {
+    top: 0;
+    z-index: 1;
+  }
+  .cl-plate-sm {
+    bottom: 0;
+  }
+  /* The compact plate has no room for the check; its gold band says "done". */
+  .cl-plate-sm .mile-check {
+    display: none;
+  }
+  @container slot (min-width: 38px) {
+    .cl-plate-sm {
+      display: block;
+    }
+  }
+  @container slot (min-width: 54px) {
+    .cl-plate-md {
+      display: block;
+    }
+  }
+  .cl-runner-gap {
+    height: 32px;
+  }
+  .cl-has-runner:not(.cl-course) .cl-runner-gap {
+    height: 36px;
+  }
+  .cl-finish {
+    flex: 0 0 10px;
+    width: 10px;
+    height: 28px;
+    background: conic-gradient(var(--ink) 25%, var(--paper) 0 50%, var(--ink) 0 75%, var(--paper) 0) 0 0 / 10px 10px;
+  }
+
+  /* Pacer flag: a zero-size anchor on the line centre, moved by transform to --p percent of the track (1cqw = 1% of the track,
+     which is a size container in the course size), so it never adds scrollable overflow. */
+  .cl-course .cl-track,
+  .cl-has-runner .cl-track {
+    container-type: inline-size;
+  }
+  .pacer {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 0;
+    height: 0;
+    z-index: 2;
+    pointer-events: none;
+    transform: translateX(calc(var(--p) * 1cqw));
+  }
+  .pacer svg {
+    position: absolute;
+    left: -16px;
+    top: -38px;
+    display: block;
+    overflow: visible;
+  }
+  .pf-ring {
+    opacity: 0;
+    transform-origin: 16px 38px;
+    transform-box: view-box;
+  }
+
+  /* Medal: ribbon and disc, flat on its rail. */
+  .medal-box {
+    position: relative;
+    display: block;
+    aspect-ratio: 120 / 172;
+  }
+  .medal-swing {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  /* The medal hangs from the top centre of its ribbon. */
+  .medal-swing {
+    transform-origin: 50% 0;
+  }
+  .medal-face {
+    position: absolute;
+    left: 24.17%;
+    top: 57.56%;
+    width: 51.67%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    overflow: hidden;
+    background: var(--ink);
+    display: grid;
+    place-items: center;
+    color: var(--gold);
+    font-family: var(--font-display);
+    font-weight: 900;
+    line-height: 1;
+    font-variation-settings: "opsz" 72;
+  }
+  .medal-face img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .medal:active .medal-box {
+    transform: scale(0.98);
+  }
+
+  /* Stopwatch: Waiting icon, and the loading indicator when it spins. */
+  .sw-hand {
+    transform-origin: 12px 13px;
+  }
+  .sw-spin .sw-hand {
+    transform: rotate(45deg);
+  }
+}
+
+/* ------------------------------------------------------------------ 9. Feedback: toaster, reveal, count-up, loaders */
+
+@layer components {
+  .toaster {
+    position: fixed;
+    z-index: var(--z-toast);
+    left: 50%;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    width: min(360px, calc(100% - 32px));
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+  }
+  @media (min-width: 640px) {
+    .toaster {
+      left: auto;
+      right: 24px;
+      bottom: 24px;
+      width: 360px;
+      transform: none;
+    }
+  }
+  .toast {
+    position: relative;
+    pointer-events: auto;
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    background: var(--paper);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    box-shadow: var(--shadow-bib);
+    overflow: visible;
+  }
+  .toast-tear {
+    grid-column: 1 / -1;
+    height: 12px;
+    margin: 8px 0 0;
+  }
+  .toast-icon {
+    display: grid;
+    place-items: center;
+    background: var(--primary);
+    min-height: 56px;
+  }
+  .toast-main {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 14px 12px;
+  }
+  .toast-title {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .toast-body {
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+  .toast-action {
+    align-self: flex-start;
+    margin-top: 4px;
+    display: inline-flex;
+    min-height: 32px;
+    align-items: center;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .toast :focus-visible {
+    outline-color: var(--ink);
+  }
+  /* Older toasts step back by transform only. They stay fully opaque: a translucent slip would show what is behind it. */
+  .toast[data-depth="1"],
+  .toast[data-depth="2"] {
+    transform: translateY(-10px) scale(0.96);
+  }
+  .toast[data-leaving] {
+    opacity: 0;
+  }
+
+  .countup {
+    display: inline-block;
+  }
+
+  /* Loaders. Bar: a part-filled track (known length) or a sweeping segment (unknown). */
+  .bar-sweep {
+    left: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ 10. Motion (all of it behind no-preference) */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Page transition and press feedback. */
+  .page-enter {
+    animation: page-enter var(--d-base) var(--ease-out) backwards;
+  }
+  .btn,
+  .theme-toggle,
+  .dialog-close,
+  .nav-plate,
+  .hard,
+  .card {
+    transition: transform var(--d-press) var(--ease-out);
+  }
+  .card {
+    transition: transform var(--d-fast) var(--ease-out);
+  }
+  .hard::before,
+  .btn-primary::before {
+    transition: transform var(--d-fast) var(--ease-out);
+  }
+  .btn-primary {
+    transition: transform var(--d-press) var(--ease-out);
+  }
+  .bib {
+    transition: transform var(--d-fast) var(--ease-out);
+  }
+
+  /* Theme toggle icon swap. */
+  .tt-sun,
+  .tt-flood {
+    transition:
+      transform var(--d-base) var(--ease-out),
+      opacity var(--d-base) var(--ease-out);
+  }
+
+  /* Menus and dialogs. */
+  .menu {
+    animation: dialog-in var(--d-fast) var(--ease-out) backwards;
+  }
+  dialog.quick {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+    transition:
+      opacity 180ms var(--ease-out),
+      transform 180ms var(--ease-out),
+      overlay 180ms allow-discrete,
+      display 180ms allow-discrete;
+  }
+  dialog.quick[open] {
+    opacity: 1;
+    transform: none;
+    transition-duration: 260ms;
+  }
+  @starting-style {
+    dialog.quick[open] {
+      opacity: 0;
+      transform: translateY(12px) scale(0.98);
+    }
+  }
+  dialog.quick::backdrop {
+    opacity: 0;
+    transition:
+      opacity 180ms var(--ease-out),
+      overlay 180ms allow-discrete,
+      display 180ms allow-discrete;
+  }
+  dialog.quick[open]::backdrop {
+    opacity: 1;
+  }
+  @starting-style {
+    dialog.quick[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  /* Course line: fill and runner move together on change (600ms) and run out once on .cl-run. */
+  .cl-fill,
+  .pacer {
+    transition: transform 600ms var(--ease-in-out);
+  }
+  .cl-run .cl-fill {
+    animation: cl-run var(--d-run) var(--ease-in-out) var(--run-delay, 150ms) backwards;
+  }
+  .cl-run .pacer {
+    animation: pacer-run var(--d-run) var(--ease-in-out) var(--run-delay, 150ms) backwards;
+  }
+  .cl-run .pacer svg {
+    transform-origin: 16px 44px;
+    animation: pf-plant 160ms var(--ease-out) calc(var(--run-delay, 150ms) + var(--d-run)) backwards;
+  }
+  .pf-ring {
+    animation: pf-ring 1600ms var(--ease-out) infinite;
+  }
+
+  /* Stopwatch spinner. */
+  .sw-spin .sw-hand {
+    transform: none;
+    animation: spin 900ms linear infinite;
+  }
+  .bar-sweep {
+    animation: sweep 1.3s var(--ease-in-out) infinite;
+  }
+
+  /* Medal swing on hover or keyboard focus of its link; drop-in for the Finishers wall. */
+  .medal:focus-visible .medal-swing {
+    animation: medal-swing 900ms var(--ease-out);
+  }
+  .medal-box {
+    transition: transform var(--d-press) var(--ease-out);
+  }
+  .medal-drop {
+    animation: medal-drop var(--d-drop) var(--ease-drop) calc(min(var(--i, 0), 5) * 70ms) backwards;
+  }
+  .js [data-reveal]:not([data-in]) .medal-drop {
+    animation-play-state: paused;
+  }
+
+  /* Scroll reveal: children rise in once when the wrapper enters the viewport. */
+  [data-reveal] {
+    --ry: 24px;
+  }
+  @media (max-width: 639px) {
+    [data-reveal] {
+      --ry: 16px;
+    }
+  }
+  .js [data-reveal] > * {
+    transition:
+      opacity 560ms var(--ease-out),
+      transform 560ms var(--ease-out);
+    transition-delay: calc(min(var(--i, 0), 8) * 60ms + var(--rd, 0ms));
+  }
+  .js [data-reveal]:not([data-in]) > * {
+    opacity: 0;
+    transform: translateY(var(--ry));
+  }
+  [data-reveal][data-stagger] > :nth-child(2) { --i: 1; }
+  [data-reveal][data-stagger] > :nth-child(3) { --i: 2; }
+  [data-reveal][data-stagger] > :nth-child(4) { --i: 3; }
+  [data-reveal][data-stagger] > :nth-child(5) { --i: 4; }
+  [data-reveal][data-stagger] > :nth-child(6) { --i: 5; }
+  [data-reveal][data-stagger] > :nth-child(7) { --i: 6; }
+  [data-reveal][data-stagger] > :nth-child(8) { --i: 7; }
+  [data-reveal][data-stagger] > :nth-child(n + 9) { --i: 8; }
+
+  /* Count-up: hidden before hydration so the final number never flashes before the count; a timer shows it regardless. */
+  .js:not(.intro-seen) .countup:not([data-done]) {
+    opacity: 0;
+    animation: countup-show 0s 2s forwards;
+  }
+
+  /* Toaster: enter by transition from @starting-style (interruptible), exit faster. */
+  .toast {
+    transition:
+      opacity 400ms var(--ease-toast),
+      transform 400ms var(--ease-toast);
+  }
+  @starting-style {
+    .toast {
+      opacity: 0;
+      transform: translateY(100%);
+    }
+  }
+  .toast[data-leaving] {
+    transform: translateY(40%);
+    transition-duration: 200ms;
+    transition-timing-function: var(--ease-out);
+  }
+
+  /* First visit per session: the hero assembles (html:not(.intro-seen)). Total settles by about 2.1s. */
+  html:not(.intro-seen) .gantry-post {
+    animation: grow-y 360ms var(--ease-out) backwards;
+  }
+  html:not(.intro-seen) .gantry-truss {
+    animation: grow-x 420ms var(--ease-in-out) 80ms backwards;
+  }
+  html:not(.intro-seen) .gantry-drop {
+    animation: banner-drop var(--d-drop) var(--ease-drop) 200ms backwards;
+  }
+  html:not(.intro-seen) .wordmark-line > * {
+    animation: wordmark-up 640ms var(--ease-out) 260ms backwards;
+  }
+  html:not(.intro-seen) .board-cell {
+    transform-origin: top;
+    animation: board-flip 360ms var(--ease-out) calc(420ms + var(--i, 0) * 70ms) backwards;
+  }
+  html:not(.intro-seen) .intro-rise {
+    animation: intro-rise 520ms var(--ease-out) calc(900ms + var(--i, 0) * 60ms) backwards;
+  }
+  html:not(.intro-seen) .hero-course {
+    --run-delay: 700ms;
+  }
+
+  @keyframes page-enter {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.98);
+    }
+  }
+  @keyframes cl-run {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes pacer-run {
+    from {
+      transform: translateX(0);
+    }
+  }
+  @keyframes pf-plant {
+    from {
+      transform: rotate(-12deg);
+    }
+  }
+  @keyframes pf-ring {
+    from {
+      transform: scale(1);
+      opacity: 0.7;
+    }
+    to {
+      transform: scale(2.4);
+      opacity: 0;
+    }
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes sweep {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
+  @keyframes medal-swing {
+    0% {
+      transform: rotate(0);
+    }
+    22% {
+      transform: rotate(6deg);
+    }
+    44% {
+      transform: rotate(-4deg);
+    }
+    66% {
+      transform: rotate(2.5deg);
+    }
+    84% {
+      transform: rotate(-1deg);
+    }
+    100% {
+      transform: rotate(0);
+    }
+  }
+  @keyframes medal-drop {
+    from {
+      opacity: 0;
+      transform: translateY(-32px) rotate(-6deg);
+    }
+  }
+  @keyframes countup-show {
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes grow-y {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes grow-x {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes banner-drop {
+    from {
+      transform: translateY(-120%) rotate(-3deg);
+    }
+  }
+  @keyframes wordmark-up {
+    from {
+      opacity: 0;
+      transform: translateY(45%);
+    }
+  }
+  @keyframes board-flip {
+    from {
+      transform: perspective(600px) rotateX(-90deg);
+    }
+  }
+  @keyframes intro-rise {
+    from {
+      opacity: 0;
+      transform: translateY(24px) rotate(-1.5deg);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .medal:hover .medal-swing {
+    animation: medal-swing 900ms var(--ease-out);
+  }
+}
+
+/* Reduced motion: page change is a short fade only; the pulse ring stays hidden; toasts fade. */
+@media (prefers-reduced-motion: reduce) {
+  .page-enter {
+    animation: page-fade 120ms linear backwards;
+  }
+  .toast {
+    transition: opacity 120ms linear;
+  }
+  @starting-style {
+    .toast {
+      opacity: 0;
+    }
+  }
+  @keyframes page-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ 10b. Library page */
+
+@layer components {
+  /* Hero: the gantry's body (wordmark, line, board, course). The posts run the hero's height. */
+  .hero-body {
+    padding-bottom: 40px;
+  }
+  @media (min-width: 1024px) {
+    .hero-body {
+      padding-bottom: 64px;
+    }
+  }
+  /* display-fit: a hero word sized to span its box exactly (display-xl is a clamp; this one measures). --fit is the word's width in
+     em (RUNTIME at 900 weight = 3.19em of ink). Put .display-fit on the heading and .display-fit-text on the word. The
+     box clips, so the first-visit rise (.wordmark-line) comes up from behind its own baseline. */
+  .display-fit {
+    overflow: hidden;
+  }
+  .display-fit-text {
+    display: block;
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: clamp(4.5rem, 1rem + 15vw, 15rem);
+    line-height: 0.84;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    font-variation-settings: "opsz" 72;
+    white-space: nowrap;
+    margin-left: -0.04em; /* the R's side bearing (measured), so the ink starts at the content edge */
+  }
+  @supports (font-size: 1cqi) {
+    .display-fit {
+      container-type: inline-size;
+    }
+    .display-fit-text {
+      font-size: calc(100cqi / var(--fit, 3.19));
+    }
+  }
+
+  /* Registration console: the filter block. */
+  .console {
+    background: var(--well);
+    border: 2px solid var(--card-edge);
+    padding: 16px;
+  }
+
+  /* One card in the grid. The padding (taken back by the negative margin) keeps the pinned bib, the hard shadow at its hover
+     offset and the focus ring inside the box content-visibility clips to. */
+  .card-cell {
+    margin: -16px -12px -12px;
+    padding: 16px 12px 12px;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 15rem;
+  }
+  .card-foot {
+    margin-top: auto;
+    border-top: 2px dashed var(--border);
+    padding-top: 12px;
+  }
+
+  /* Continue the run: the lead poster + bib, and the rows beside it. */
+  .lead-link {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .lead-num {
+    font-size: min(clamp(3.5rem, 2rem + 6vw, 7.5rem), 26cqi);
+  }
+  .lead-body {
+    container-type: inline-size;
+  }
+  .row-link {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 56px;
+    margin-inline: -8px;
+    padding: 6px 8px;
+  }
+  .row-link:active {
+    transform: scale(0.99);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .row-link:hover {
+      background: var(--well);
+    }
+    .row-link:hover .row-name {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .lead-link:hover .bib {
+      --rot-x: 1deg;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .row-link {
+    transition: transform var(--d-press) var(--ease-out);
+  }
+  /* Only the first visit of a session runs the hero course out; later visits (and soft navigations) show it where it stands. */
+  html.intro-seen .hero-course .cl-fill,
+  html.intro-seen .hero-course .pacer,
+  html.intro-seen .hero-course .pacer svg {
+    animation: none;
+  }
+  /* A card's course runs out once, when its grid is revealed (not while it is still hidden). */
+  .js [data-reveal]:not([data-in]) .cl-run .cl-fill,
+  .js [data-reveal]:not([data-in]) .cl-run .pacer,
+  .js [data-reveal]:not([data-in]) .cl-run .pacer svg {
+    animation-play-state: paused;
+  }
+}
+
+/* ------------------------------------------------------------------ 10c. Show page */
+
+@layer components {
+  /* Header: poster | title, then the course. The poster column is 128px on a phone, 176px from 640, 240px from 1024. */
+  .show-head {
+    --pw: 128px;
+    display: grid;
+    grid-template-columns: var(--pw) minmax(0, 1fr);
+    column-gap: 16px;
+    row-gap: 24px;
+  }
+  @media (min-width: 640px) {
+    .show-head {
+      --pw: 176px;
+      column-gap: 32px;
+    }
+  }
+  /* 240px from 1280: between 1024 and 1279 the feed column leaves the title only about 300px, so the poster stays 176px. */
+  @media (min-width: 1280px) {
+    .show-head {
+      --pw: 240px;
+    }
+  }
+  .show-poster {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
+    position: relative;
+    /* Room for the pinned bib that hangs off the corner. */
+    margin-right: 14px;
+  }
+  .show-poster-img {
+    width: 100%;
+    border: 2px solid var(--card-edge);
+  }
+  .show-bib {
+    position: absolute;
+    top: -12px;
+    right: -14px;
+    z-index: var(--z-pin);
+  }
+  .show-title {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .show-course {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    min-width: 0;
+  }
+  @media (min-width: 640px) {
+    .show-poster {
+      grid-row: 1 / span 2;
+    }
+    .show-course {
+      grid-column: 2;
+    }
+  }
+  .show-below {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 48px;
+  }
+
+  /* Course figure: the numeral and its words, then the detail line. */
+  .course-figure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 12px;
+    row-gap: 4px;
+    margin-bottom: 8px;
+  }
+  .course-figure .numeral {
+    line-height: 0.85;
+  }
+
+  /* Finish line: pace plates. A radio is 44x44 with the number in the display face; checked is inked. */
+  .pace-plate {
+    position: relative;
+    z-index: 0;
+    display: grid;
+    width: 44px;
+    height: 44px;
+    cursor: pointer;
+    place-items: center;
+    border: 2px solid var(--field-edge);
+    border-radius: 2px;
+    background: var(--panel);
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: 1.375rem;
+    font-weight: 900;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    font-variation-settings: "opsz" 18;
+  }
+  .pace-plate:active {
+    transform: translate(2px, 2px);
+  }
+  /* Checked: the plate itself is the ink block (text on --text, 4.5:1 or better in both themes) with a 3px hard accent shadow.
+     The shadow is a box-shadow, not a pseudo-element, so nothing can paint over the digit and the plate's own fill is what it looks like. */
+  .pace-input:checked + .pace-plate {
+    border-color: var(--text);
+    background: var(--text);
+    color: var(--bg);
+    box-shadow: 3px 3px 0 0 var(--accent);
+  }
+  .pace-input:focus-visible + .pace-plate {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .pace-input:not(:checked) + .pace-plate:hover {
+      background: var(--well);
+    }
+  }
+  .pace-result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 12px;
+    row-gap: 4px;
+  }
+  .pace-date {
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: clamp(2.25rem, 1.5rem + 2vw, 3.5rem);
+    line-height: 0.85;
+    text-transform: uppercase;
+    color: var(--gold-text);
+    font-variation-settings: "opsz" 72;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Finish card: the medal, the date, the way to the finishers. */
+  .finish-card {
+    width: fit-content;
+    max-width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px 24px;
+    padding: 16px 24px 16px 16px;
+    border: 2px solid var(--card-edge);
+    background: var(--panel);
+  }
+
+  /* Facts: a results strip. The 2px gaps show the frame colour between the cells. */
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px;
+    border: 2px solid var(--border);
+    background: var(--border);
+  }
+  /* An odd cell out takes the whole row, so the frame colour never shows as an empty cell. */
+  .facts > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  @media (min-width: 640px) {
+    .facts[data-n="3"] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .facts[data-n="3"] > :last-child {
+      grid-column: auto;
+    }
+  }
+  @media (min-width: 1280px) {
+    .facts[data-n="4"] {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .facts[data-n="4"] > :last-child {
+      grid-column: auto;
+    }
+  }
+  .facts > div {
+    min-width: 0;
+    padding: 16px;
+    background: var(--well);
+  }
+  .facts dt {
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .facts dd {
+    margin-top: 4px;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  /* Up next: a panel under a chevron strip; the strip is accent while a show is on screen, quiet otherwise. */
+  .upnext {
+    border: 2px solid var(--card-edge);
+    background: var(--panel);
+  }
+  /* The bib at 7.5rem: the lg bib without its 4:3 box. */
+  .bib-compact {
+    width: 7.5rem;
+    min-width: 0;
+    min-height: 0;
+    aspect-ratio: auto;
+  }
+  .bib-compact .bib-band {
+    flex: 0 0 auto;
+    min-height: 34px;
+    padding-inline: 4px;
+  }
+  .bib-compact .safety-pin {
+    top: 6px;
+    width: 16px;
+    height: auto;
+  }
+  .bib-compact .safety-pin-l {
+    left: 5px;
+  }
+  .bib-compact .safety-pin-r {
+    right: 5px;
+  }
+  .bib-compact:not(.is-watching) .bib-band {
+    background: rgb(16 18 22 / 0.1);
+    color: var(--ink);
+  }
+  .bib-compact .bib-body {
+    padding: 10px 8px 22px;
+  }
+  .flap-num {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: 2.5rem;
+    line-height: 0.95;
+    padding-block: 2px;
+    font-variation-settings: "opsz" 72;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .flap-out {
+    position: absolute;
+    inset: 0;
+    display: none;
+    padding-block: 2px;
+    text-align: center;
+  }
+
+  /* Splits: season plates, 64x80. */
+  .split-row {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 4px 8px 10px 2px;
+    margin-inline: -2px;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 2px;
+  }
+  @media (min-width: 1024px) {
+    .split-row {
+      flex-wrap: wrap;
+      overflow: visible;
+      scroll-snap-type: none;
+    }
+  }
+  .split-plate {
+    position: relative;
+    z-index: 0;
+    display: flex;
+    width: 64px;
+    height: 80px;
+    flex: none;
+    cursor: pointer;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 10px 6px 8px 8px;
+    scroll-snap-align: start;
+    border: 2px dashed var(--field-edge);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+  }
+  .split-plate:active {
+    transform: translate(2px, 2px);
+  }
+  .split-plate[data-state="running"] {
+    border-style: solid;
+    border-color: var(--primary);
+  }
+  .split-plate[data-state="cleared"] {
+    border-style: solid;
+    border-color: var(--text);
+  }
+  /* Open: paper with a 3px hard shadow (::before the shadow, ::after the paper, so the plate's own fill stays clear). */
+  .split-plate[aria-expanded="true"] {
+    border-style: solid;
+    border-color: var(--ink);
+    background: transparent;
+    color: var(--ink);
+  }
+  .split-plate[aria-expanded="true"]::before,
+  .split-plate[aria-expanded="true"]::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    pointer-events: none;
+  }
+  .split-plate[aria-expanded="true"]::before {
+    z-index: -2;
+    background: var(--hard-color);
+    outline: var(--hard-outline);
+    outline-offset: -2px;
+    transform: translate(3px, 3px);
+  }
+  .split-plate[aria-expanded="true"]::after {
+    z-index: -1;
+    background: var(--paper);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .split-plate[aria-expanded="false"]:hover {
+      background: var(--well);
+    }
+  }
+  .split-band {
+    position: absolute;
+    inset: -2px -2px auto -2px;
+    height: 6px;
+    background: var(--gold);
+  }
+  .split-label {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-family: var(--font-display);
+    font-size: 1.375rem;
+    font-weight: 900;
+    line-height: 1;
+    font-variation-settings: "opsz" 18;
+  }
+  .split-label svg {
+    width: 12px;
+    height: 12px;
+    flex: none;
+  }
+  .split-count {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variation-settings: "wdth" 87.5;
+    font-variant-numeric: tabular-nums slashed-zero;
+    opacity: 0.85;
+  }
+  .split-bar {
+    display: block;
+    width: 100%;
+    height: 4px;
+    margin-top: auto;
+    background: var(--well);
+    overflow: hidden;
+  }
+  .split-plate[aria-expanded="true"] .split-bar {
+    background: rgb(16 18 22 / 0.14);
+  }
+  .split-bar > span {
+    display: block;
+    height: 100%;
+    background: var(--primary);
+    transform-origin: left center;
+  }
+  .split-plate[data-state="cleared"] .split-bar > span {
+    background: var(--gold);
+  }
+  .split-plate[aria-expanded="true"] .split-bar > span {
+    background: var(--primary);
+  }
+  .split-plate[aria-expanded="true"][data-state="cleared"] .split-bar > span {
+    background: var(--gold-deep);
+  }
+
+  /* Open season: the checkpoint rows. */
+  .season-panel {
+    border: 2px solid var(--card-edge);
+    background: var(--panel);
+  }
+  .tick {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .tick:disabled {
+    cursor: default;
+  }
+  .tick-box {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    place-items: center;
+    border: 2px solid var(--field-edge);
+    border-radius: 2px;
+    color: transparent;
+  }
+  .tick-box[data-on] {
+    border-color: var(--ink);
+    background: var(--gold);
+    color: var(--ink);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .tick:hover:not(:disabled) .tick-box:not([data-on]) {
+      border-color: var(--primary);
+    }
+  }
+  .tick:active:not(:disabled) .tick-box {
+    transform: scale(0.92);
+  }
+  .tick-tag {
+    font-family: var(--font-display);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-variation-settings: "opsz" 18;
+  }
+  .row-code {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    font-variation-settings: "wdth" 87.5;
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+
+  /* Radio in a dialog: a 24px square on a 2px field edge; checked is a primary block inside a panel-coloured ring. */
+  .choice {
+    appearance: none;
+    display: block;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    cursor: pointer;
+    border: 2px solid var(--field-edge);
+    border-radius: 2px;
+    background: var(--input-bg);
+  }
+  .choice:checked {
+    border-color: var(--primary);
+    background: var(--primary);
+    box-shadow: inset 0 0 0 4px var(--panel);
+  }
+
+  /* The finish moment's layer: tape, medal. Pointer events never reach it. */
+  .finish-layer {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-celebrate);
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .finish-tape {
+    position: absolute;
+    top: 38vh;
+    width: 50vw;
+    overflow: hidden;
+  }
+  .finish-tape-l {
+    left: 0;
+    transform-origin: 100% 50%;
+  }
+  .finish-tape-r {
+    left: 50%;
+    transform-origin: 0 50%;
+  }
+  .finish-tape-in {
+    width: 100vw;
+  }
+  .finish-tape-r .finish-tape-in {
+    margin-left: -50vw;
+  }
+  .finish-tape-band {
+    display: flex;
+    height: 28px;
+    align-items: center;
+    gap: 28px;
+    overflow: hidden;
+    white-space: nowrap;
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .finish-medal {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 160px;
+    margin: -115px 0 0 -80px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Tick: the check pops in (the gold fill is instant); the box gives under the finger. */
+  .tick-box {
+    transition: transform var(--d-press) var(--ease-out);
+  }
+  .tick-box[data-pop] svg {
+    animation: tick-pop 200ms var(--ease-drop) backwards;
+  }
+  /* Split-flap: the old number leaves upward, the new one comes up from below. */
+  .flap-out {
+    display: block;
+    animation: flap-out var(--d-fast) var(--ease-out) forwards;
+  }
+  .flap-in {
+    display: block;
+    animation: flap-in 260ms var(--ease-out) 60ms backwards;
+  }
+  /* A cleared split stamps its band and check. */
+  .split-stamp {
+    animation: stamp 280ms var(--ease-drop) backwards;
+  }
+  .split-bar > span {
+    transition: transform 600ms var(--ease-in-out);
+  }
+  .pace-plate {
+    transition: transform var(--d-press) var(--ease-out);
+  }
+
+  /* Finish moment, 0 to ~3.2s. */
+  .finish-tape-l {
+    animation:
+      tape-in 220ms var(--ease-out) both,
+      tape-split-l 520ms var(--ease-out) 400ms forwards;
+  }
+  .finish-tape-r {
+    animation:
+      tape-in 220ms var(--ease-out) both,
+      tape-split-r 520ms var(--ease-out) 400ms forwards;
+  }
+  .finish-medal-drop {
+    animation: finish-drop 2400ms linear 600ms both;
+  }
+  .finish-medal .medal-swing {
+    animation: medal-swing 900ms var(--ease-out) 1160ms backwards;
+  }
+
+  @keyframes tick-pop {
+    from {
+      transform: scale(0.5);
+      opacity: 0;
+    }
+  }
+  @keyframes flap-out {
+    to {
+      transform: translateY(-100%);
+      opacity: 0;
+    }
+  }
+  @keyframes flap-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes stamp {
+    from {
+      transform: scale(1.35);
+      opacity: 0;
+    }
+  }
+  @keyframes tape-in {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes tape-split-l {
+    to {
+      transform: translateX(-55%) rotate(-9deg);
+      opacity: 0;
+    }
+  }
+  @keyframes tape-split-r {
+    to {
+      transform: translateX(55%) rotate(9deg);
+      opacity: 0;
+    }
+  }
+  @keyframes finish-drop {
+    0% {
+      transform: translateY(-120vh);
+      animation-timing-function: var(--ease-drop);
+    }
+    23.33% {
+      transform: translateY(0);
+      opacity: 1;
+      animation-timing-function: linear;
+    }
+    90% {
+      transform: translateY(0);
+      opacity: 1;
+      animation-timing-function: var(--ease-out);
+    }
+    100% {
+      transform: translateY(24px);
+      opacity: 0;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ 10d. Finishers, results, login */
+
+@layer components {
+  /* Figures at the numeral scale: 0.6x (podium hours) and 0.45x (medal wall hours). */
+  .fig-s {
+    font-size: calc(clamp(3.5rem, 2rem + 6vw, 7.5rem) * 0.6);
+    line-height: 0.85;
+  }
+  .fig-xs {
+    font-size: calc(clamp(3.5rem, 2rem + 6vw, 7.5rem) * 0.45);
+    line-height: 0.85;
+  }
+
+  /* A <Medal> sized by CSS instead of by its px prop: --mw is the width (default the column). The disc's initial follows the
+     width through a size container, so a 104px medal and a 200px one both letter correctly. */
+  .fit-medal {
+    display: block;
+  }
+  .fit-medal .medal-box {
+    width: var(--mw, 100%) !important;
+    max-width: 100%;
+    container-type: inline-size;
+  }
+  .fit-medal .medal-face {
+    font-size: 30cqi !important;
+  }
+
+  /* Podium: three columns, DOM order 1-2-3, drawn 2-1-3. The blocks touch and stand on a 6px base bar. */
+  .podium-stage {
+    max-width: 60rem;
+    margin-inline: auto;
+  }
+  .podium {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+    border-bottom: 6px solid var(--text);
+  }
+  .podium > li {
+    --mw: 88px;
+    --ph: 72px;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+  }
+  .podium > .podium-1 {
+    --mw: 104px;
+    --ph: 112px;
+    order: 2;
+  }
+  .podium > .podium-2 {
+    --ph: 88px;
+    order: 1;
+  }
+  .podium > .podium-3 {
+    order: 3;
+  }
+  @media (min-width: 640px) {
+    .podium > li {
+      --mw: 160px;
+      --ph: 104px;
+    }
+    .podium > .podium-1 {
+      --mw: 200px;
+      --ph: 176px;
+    }
+    .podium > .podium-2 {
+      --ph: 136px;
+    }
+  }
+  .podium-top {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 0 6px 20px;
+    color: inherit;
+    text-align: center;
+    text-decoration: none;
+  }
+  .podium-name {
+    max-width: 100%;
+    font-size: 1.25rem;
+    text-wrap: balance;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+  @media (min-width: 640px) {
+    .podium-name {
+      font-size: 1.625rem;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+    }
+  }
+  .podium-block {
+    display: grid;
+    width: 100%;
+    height: var(--ph);
+    place-items: center;
+    border: 2px solid var(--ink);
+    border-bottom: 0;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: clamp(3rem, 2rem + 4vw, 6rem);
+    line-height: 1;
+    font-variation-settings: "opsz" 72;
+  }
+  .podium-1 .podium-block {
+    background: var(--gold);
+  }
+  .podium-2 .podium-block {
+    background: var(--silver);
+  }
+  .podium-3 .podium-block {
+    background: var(--bronze);
+  }
+  /* The block next to another one takes the neighbour's edge, so two 2px borders read as one. */
+  .podium > .podium-1 .podium-block,
+  .podium > .podium-3 .podium-block {
+    width: calc(100% + 2px);
+    margin-left: -2px;
+  }
+  /* Nobody on it yet: three dashed outlines, no medals. */
+  .podium-empty .podium-block {
+    border: 2px dashed var(--field-edge);
+    border-bottom: 0;
+    background: transparent;
+  }
+
+  /* Medal wall: each row hangs from a 6px rail (the top edge of its cells). The last cell's rail runs on to the right edge, so a
+     short last row still hangs from a full rail. */
+  .wall {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 64px;
+    overflow-x: clip;
+  }
+  @media (min-width: 640px) {
+    .wall {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1024px) {
+    .wall {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1280px) {
+    .wall {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+  }
+  .wall > li {
+    position: relative;
+    padding: 6px 12px 0;
+  }
+  .wall > li::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 6px;
+    background: var(--text);
+  }
+  .wall > li:last-child::before {
+    right: -100vw;
+  }
+  /* The peg the ribbon hangs from. */
+  .wall > li::after {
+    content: "";
+    position: absolute;
+    top: -3px;
+    left: 50%;
+    z-index: 2;
+    width: 12px;
+    height: 12px;
+    margin-left: -6px;
+    border-radius: 50%;
+    background: var(--text);
+    box-shadow: 0 0 0 2px var(--bg);
+  }
+  .wall-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: inherit;
+    text-align: center;
+    text-decoration: none;
+  }
+  .wall-link .fit-medal {
+    width: min(100%, 180px);
+  }
+  .wall-name {
+    margin-top: 16px;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .wall-link:hover .wall-name {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+  .wall > li:nth-child(2n + 1) { --i: 0; }
+  .wall > li:nth-child(2n + 2) { --i: 1; }
+  @media (min-width: 640px) {
+    .wall > li:nth-child(3n + 1) { --i: 0; }
+    .wall > li:nth-child(3n + 2) { --i: 1; }
+    .wall > li:nth-child(3n + 3) { --i: 2; }
+  }
+  @media (min-width: 1024px) {
+    .wall > li:nth-child(4n + 1) { --i: 0; }
+    .wall > li:nth-child(4n + 2) { --i: 1; }
+    .wall > li:nth-child(4n + 3) { --i: 2; }
+    .wall > li:nth-child(4n + 4) { --i: 3; }
+  }
+  @media (min-width: 1280px) {
+    .wall > li:nth-child(6n + 1) { --i: 0; }
+    .wall > li:nth-child(6n + 2) { --i: 1; }
+    .wall > li:nth-child(6n + 3) { --i: 2; }
+    .wall > li:nth-child(6n + 4) { --i: 3; }
+    .wall > li:nth-child(6n + 5) { --i: 4; }
+    .wall > li:nth-child(6n + 6) { --i: 5; }
+  }
+  /* The wall cells use Reveal only for its "in view" signal; the medal drops (and the text fades) instead of the cell rising. */
+  .js .wall > li:not([data-in]) > * {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Results: the official table (>= 768px) and its stacked twin below. */
+  .results {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .results th {
+    padding: 0 12px 12px;
+    border-bottom: 3px solid var(--text);
+    color: var(--muted);
+    text-align: left;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 0.9375rem;
+    line-height: 1;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-variation-settings: "opsz" 18;
+  }
+  .results .res-unit {
+    margin-left: 6px;
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .results .num {
+    text-align: right;
+  }
+  .results tbody tr {
+    position: relative;
+    height: 72px;
+    border-bottom: 2px solid var(--border);
+  }
+  .results tbody tr.res-top {
+    height: 96px;
+  }
+  .results td {
+    padding: 8px 12px;
+    vertical-align: middle;
+  }
+  .results td.num {
+    white-space: nowrap;
+  }
+  .results .res-name {
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  /* The whole row is the link: the name's hit area is stretched over it. */
+  .results .res-name::after,
+  .results-stack .res-name::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  /* The stretched ::after is the row's hit area, so it also carries the focus ring (inset, so it never reaches the next row). */
+  .results a.res-name:focus-visible,
+  .results-stack a.res-name:focus-visible {
+    outline: none;
+  }
+  .results .res-name:focus-visible::after,
+  .results-stack .res-name:focus-visible::after {
+    outline: 3px solid var(--focus);
+    outline-offset: -3px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .results tbody tr:hover,
+    .results-stack > li:hover {
+      background: var(--well);
+    }
+    .results tbody tr:hover .res-name,
+    .results-stack > li:hover .res-name {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+  .results-stack > li {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px 16px;
+    padding: 16px 6px;
+    border-bottom: 2px solid var(--border);
+  }
+  .results-stack > li:first-child {
+    border-top: 3px solid var(--text);
+  }
+  .results-stack > li:active {
+    transform: scale(0.99);
+  }
+  .results-stack .res-name {
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .results-stack .res-line {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 20px;
+  }
+  .res-fig {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .res-fig .timing {
+    font-size: 1.0625rem;
+  }
+  /* Stretch the row's rows (the table's Reveal sets --i). Cap 10, 40ms apart. */
+  .results [data-stagger] > :nth-child(9) { --i: 8; }
+  .results [data-stagger] > :nth-child(10) { --i: 9; }
+  .results [data-stagger] > :nth-child(n + 11) { --i: 10; }
+  .js .results [data-reveal] > * {
+    transition-delay: calc(min(var(--i, 0), 10) * 40ms + var(--rd, 0ms));
+  }
+
+  /* Position plate: 1-3 are gold, silver and bronze with an ink numeral; 4 and up are a plain numeral. */
+  .pos {
+    --pos: 56px;
+    position: relative;
+    display: inline-grid;
+    width: var(--pos);
+    height: var(--pos);
+    place-items: center;
+    flex: none;
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: calc(var(--pos) * 0.643);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    font-variation-settings: "opsz" 72;
+    color: var(--text);
+  }
+  .pos-plate {
+    border: 2px solid var(--ink);
+    color: var(--ink);
+  }
+  .pos-1 {
+    background: var(--gold);
+  }
+  .pos-2 {
+    background: var(--silver);
+  }
+  .pos-3 {
+    background: var(--bronze);
+  }
+  .pos-medal {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 14px;
+    height: 14px;
+  }
+  .results-stack .pos,
+  .rank-row .pos {
+    --pos: 48px;
+  }
+
+  /* Ranks (owner): the same look as the results, one row per show with the order buttons at the right. */
+  .rank-list {
+    border-top: 3px solid var(--text);
+  }
+  .rank-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px 16px;
+    padding: 12px 0;
+    border-bottom: 2px solid var(--border);
+  }
+  .rank-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .rank-poster {
+    display: none;
+  }
+  @media (min-width: 640px) {
+    .rank-row {
+      grid-template-columns: auto 40px minmax(0, 1fr) auto;
+    }
+    .rank-actions {
+      grid-column: auto;
+    }
+    .rank-poster {
+      display: block;
+    }
+  }
+
+  /* Field error: a warning triangle and the message, sentence case. */
+  .field-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--danger);
+  }
+  .field-error svg {
+    flex: none;
+    margin-top: 2px;
+  }
+
+  /* Entry card (Add): the Library card without the hard shadow or the lift. */
+  .entry {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 16px;
+    padding: 16px;
+    border: 2px solid var(--card-edge);
+    background: var(--panel);
+  }
+
+  /* Packet pickup: a bib card. The tokens are reset to their paper values inside it, so labels, inputs, focus rings and errors stay
+     legible on paper in both themes (the error is #B42318 on paper, always). */
+  .packet {
+    --text: var(--ink);
+    --muted: #4a4f5a;
+    --field-edge: #7a7666;
+    --input-bg: #ffffff;
+    --danger: #b42318;
+    --focus: var(--ink);
+    width: 100%;
+    min-height: 0;
+    aspect-ratio: auto;
+  }
+  /* The band keeps the theme's own primary and its matching --on-primary (Day: cream on cobalt, Night: ink on periwinkle, both above
+     6:1); only the input, which sits on white paper, needs the Day cobalt for its focus edge. */
+  .packet .input {
+    --primary: #1f3fe0;
+  }
+  .packet .bib-band {
+    min-height: 56px;
+  }
+  .packet-title {
+    margin: 0;
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.06em;
+  }
+  .packet .bib-body {
+    align-items: stretch;
+    justify-content: flex-start;
+    padding: 24px 24px 20px;
+  }
+  .packet-mile {
+    position: absolute;
+    left: 0;
+    bottom: 4rem;
+    display: none;
+    opacity: 0.45;
+    transform: scale(3);
+    transform-origin: left bottom;
+  }
+  @media (min-width: 1024px) {
+    .packet-mile {
+      display: block;
+    }
+  }
+
+  /* 404: the course ends at its marker; the pacer flag stands off the line. */
+  .off-track {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    height: 60px;
+  }
+  .off-track-line {
+    position: relative;
+    flex: 1 1 auto;
+    height: 14px;
+    margin-bottom: 20px;
+    background: var(--well);
+  }
+  .off-track-line::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--primary);
+  }
+  .off-track-line::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: 2px;
+    margin-top: -1px;
+    background: repeating-linear-gradient(90deg, var(--field-edge) 0 10px, transparent 10px 18px);
+  }
+  .off-flag {
+    position: absolute;
+    left: 62%;
+    top: 14px;
+    margin-left: -16px;
+    margin-top: 48px;
+  }
+  .off-flag .pf-ring {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Wall entrance: the medal drops (see .medal-drop in section 10; it waits for the cell to come into view), then the words fade up. */
+  .wall-text {
+    animation: wall-text-in 420ms var(--ease-out) calc(min(var(--i, 0), 5) * 70ms + 220ms) backwards;
+  }
+  .js [data-reveal]:not([data-in]) .wall-text {
+    animation-play-state: paused;
+  }
+  @keyframes wall-text-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ 11. Accessibility media */
+
+@media (prefers-contrast: more) {
+  :root:root {
+    --muted: var(--text);
+    --border: var(--field-edge);
+  }
+  body::before,
+  .bib-grain,
+  .halftone,
+  .beam {
+    display: none;
+  }
+  .cl-fill {
+    background-image: none;
+  }
+  .status-want,
+  .tear,
+  .border-dashed {
+    border-width: 3px;
+  }
+}
+
+@media (forced-colors: active) {
+  .nav-plate {
+    border-color: ButtonText;
+  }
+  .nav-plate[aria-current="page"] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+  .chip,
+  .status-chip,
+  .btn,
+  .input,
+  .theme-toggle {
+    border-color: CanvasText;
+  }
+  .btn-primary::before,
+  .btn-primary::after,
+  .hard::before,
+  .hard::after {
+    display: none;
+  }
+  .hard,
+  .btn-primary {
+    border: 2px solid CanvasText;
+  }
+  .cl-track {
+    outline: 1px solid CanvasText;
+  }
+  .cl-fill {
+    background: Highlight !important;
   }
 }

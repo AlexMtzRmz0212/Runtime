@@ -3,15 +3,17 @@
 import { Funnel, Star } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { hours } from "@/lib/distance";
 import { plural, score1, yearLabel } from "@/lib/format";
 import type { ShowSummary } from "@/lib/types";
-import { ProgressBar, StatusChip, courseText } from "./Bits";
+import { ProgressBar, StatusChip, progressText } from "./Bits";
 import { FetchCovers } from "./FetchCovers";
+import { Reveal } from "./Reveal";
 import { useFindKey } from "./useFindKey";
 import { useOwner } from "./useOwner";
 import { Poster } from "./Poster";
+import { Bib } from "./race/Bib";
 
 type Sort = "top" | "score" | "imdb" | "name" | "progress";
 
@@ -25,12 +27,32 @@ const SORTS: { value: Sort; label: string }[] = [
 
 const num = (n?: number) => n ?? -1;
 
-/** Shows listed beside the lead bib in Continue watching; the rest are one click away. */
+/** Shows listed beside the lead bib in Continue the run; the rest are one click away. */
 const ROWS = 5;
 
-/** "11 h to go", or the episodes left when the show's length isn't known. */
-const toGo = (s: ShowSummary) =>
-  s.distance && s.distance.total > s.distance.done ? `${hours(s.distance.total - s.distance.done)} to go` : `${plural(s.progress.total - s.progress.watched, "episode")} left`;
+/** What is left of a show's course, as a figure and its words: "49 h" + "to go", "125 h" + "run", "12" + "episodes left". Null when there is nothing to say. */
+function toGo(s: ShowSummary): { value: string; rest: string } | null {
+  if (s.distance) {
+    const left = s.distance.total - s.distance.done;
+    return left > 0 ? { value: hours(left), rest: "to go" } : { value: hours(s.distance.total), rest: "run" };
+  }
+  const left = s.progress.total - s.progress.watched;
+  return left > 0 ? { value: String(left), rest: left === 1 ? "episode left" : "episodes left" } : null;
+}
+
+/** The to-go figure in mono digits with its words in the text face. */
+function ToGo({ show, className = "" }: { show: ShowSummary; className?: string }) {
+  const t = toGo(show);
+  if (!t) return null;
+  return (
+    <span className={`whitespace-nowrap ${className}`}>
+      <span className="timing">{t.value}</span> <span className="caption">{t.rest}</span>
+    </span>
+  );
+}
+
+/** Pinned bibs tilt a little, by their own number: the same bib always hangs the same way. */
+const tilt = (n: number) => ((n % 7) - 3) * 0.6;
 
 const sorters: Record<Sort, (a: ShowSummary, b: ShowSummary) => number> = {
   top: (a, b) => (a.top ?? "99").localeCompare(b.top ?? "99") || num(b.score) - num(a.score) || a.name.localeCompare(b.name),
@@ -42,11 +64,13 @@ const sorters: Record<Sort, (a: ShowSummary, b: ShowSummary) => number> = {
 
 const uniq = (lists: string[][]) => [...new Set(lists.flat())].sort((a, b) => a.localeCompare(b));
 
+const pad3 = (n: number) => String(n).padStart(3, "0");
+
 function Select({ label, value, onChange, options, all }: { label: string; value: string; onChange: (v: string) => void; options: string[]; all: string }) {
   return (
-    <label className="block min-w-0">
-      <span className="sr-only">{label}</span>
-      <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
+    <label className="block min-w-0 lg:col-span-2">
+      <span className="label">{label}</span>
+      <select className="input" name={label.toLowerCase()} autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">{all}</option>
         {options.map((o) => (
           <option key={o}>{o}</option>
@@ -56,7 +80,8 @@ function Select({ label, value, onChange, options, all }: { label: string; value
   );
 }
 
-export function LibraryView({ shows }: { shows: ShowSummary[] }) {
+/** `bibs` maps each show's slug to its race-bib number (lib/bib.ts), worked out on the server so the show page agrees. */
+export function LibraryView({ shows, bibs }: { shows: ShowSummary[]; bibs: Record<string, number> }) {
   const [q, setQ] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const owner = useOwner();
@@ -128,10 +153,15 @@ export function LibraryView({ shows }: { shows: ShowSummary[] }) {
   const [lead, ...others] = watching;
   const rest = others.slice(0, ROWS);
   const more = others.length - rest.length;
+  const clearFilters = () => {
+    setQ("");
+    setStatus("");
+    setType("");
+    setGenre("");
+  };
 
   return (
-    <div>
-      <h1 className="page-title">Library</h1>
+    <div className="mt-12 lg:mt-16">
       <FetchCovers
         missing={shows.filter((s) => !s.poster).map((s) => ({ slug: s.slug, name: s.name }))}
         noIcon={shows.filter((s) => s.needsIcon).map((s) => ({ slug: s.slug, name: s.name }))}
@@ -139,46 +169,50 @@ export function LibraryView({ shows }: { shows: ShowSummary[] }) {
       />
 
       {!filtering && lead && (
-        <section aria-labelledby="continue" className="mb-12">
-          <h2 id="continue" className="mb-3 font-display text-xl font-bold">Continue watching</h2>
+        <section aria-labelledby="continue" className="mb-16 lg:mb-24">
+          <h2 id="continue" className="h2 mb-6 lg:mb-8">Continue the run</h2>
           {/* The show touched last wears the race bib, its number the next episode; the others line up beside it. */}
-          <div className="grid gap-x-8 gap-y-4 md:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] md:items-start">
-            <Link href={`/show/${lead.slug}`} className="group flex gap-4">
-              <Poster url={lead.poster} name={lead.name} className="w-32 shrink-0 self-start sm:w-36" />
-              <span className="bib flex min-w-0 flex-1 flex-col overflow-hidden rounded-md">
-                <span className="block truncate bg-accent px-6 py-2 text-center text-sm font-bold text-ink font-stretch-semi-condensed">{lead.name}</span>
-                <span className="flex flex-1 flex-col items-center justify-center px-3 pt-3 pb-4">
-                  <span className="text-xs">Next up</span>
-                  <span className="font-display text-5xl leading-[0.85] font-black tabular-nums sm:text-6xl">{lead.next}</span>
-                </span>
-                <span className="perforated block px-5 pt-2.5 pb-4">
-                  <ProgressBar progress={lead.progress} status={lead.status} label={`${lead.name} progress`} splits={lead.splits} onPaper run />
-                  <span className="mt-1 block text-center text-xs tabular-nums">{toGo(lead)}</span>
-                </span>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] lg:items-start">
+            <Link href={`/show/${lead.slug}`} className="lead-link intro-rise max-w-[30rem]" style={{ "--i": 0 } as CSSProperties}>
+              <span className="hard block w-[104px] shrink-0 self-start sm:w-[160px]">
+                <Poster url={lead.poster} name={lead.name} priority className="w-full border-2 border-[var(--card-edge)]" />
               </span>
+              <Bib size="lg" band={<span className="truncate">{lead.name}</span>} bandTone="primary" className="aspect-auto min-w-0 flex-1">
+                <span className="lead-body flex w-full flex-1 flex-col">
+                  <span className="flex flex-1 flex-col items-center justify-center gap-2 py-3">
+                    <span className="caption">Next up</span>
+                    <span className="numeral lead-num">{lead.next}</span>
+                  </span>
+                  <span className="tear -mx-4 -mb-3 block px-4 pt-2 pb-6">
+                    <ProgressBar progress={lead.progress} status={lead.status} label={`${lead.name} progress`} splits={lead.splits} onPaper runner />
+                    <span className="mt-2 flex justify-end">
+                      <ToGo show={lead} />
+                    </span>
+                  </span>
+                </span>
+              </Bib>
             </Link>
 
             {rest.length > 0 && (
-              <div>
-                <ol>
-                  {rest.map((s) => (
+              <div className="max-w-[32rem]">
+                <Reveal as="ol" stagger>
+                  {rest.map((s, i) => (
                     <li key={s.slug}>
-                      <Link href={`/show/${s.slug}`} className="-mx-2 flex items-center gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-panel">
-                        <Poster url={s.poster} name={s.name} className="w-8 shrink-0" />
+                      <Link href={`/show/${s.slug}`} className="row-link intro-rise" style={{ "--i": i + 1 } as CSSProperties}>
+                        <Bib size="md" className="w-[5.75rem] shrink-0"><span className="pt-1">{s.next}</span></Bib>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-semibold">{s.name}</span>
-                          <span className="mt-1 block max-w-48">
+                          <span className="row-name block truncate font-bold">{s.name}</span>
+                          <span className="mt-2 block max-w-48">
                             <ProgressBar progress={s.progress} status={s.status} label={`${s.name} progress`} />
                           </span>
                         </span>
-                        <span className="bib bib-sm shrink-0 rounded-[3px] px-2.5 pt-1.5 pb-1 font-display text-xl leading-none font-black tabular-nums">{s.next}</span>
-                        <span className="hidden w-24 shrink-0 text-right text-sm text-muted tabular-nums sm:block">{toGo(s)}</span>
+                        <ToGo show={s} className="w-24 shrink-0 text-right text-muted" />
                       </Link>
                     </li>
                   ))}
-                </ol>
+                </Reveal>
                 {more > 0 && (
-                  <button type="button" className="mt-2 cursor-pointer text-sm text-muted underline underline-offset-2 transition-colors hover:text-text" onClick={() => setStatus("In Progress")}>
+                  <button type="button" className="btn btn-ghost -ml-5 mt-2" onClick={() => setStatus("In Progress")}>
                     {plural(more, "more show")} in progress
                   </button>
                 )}
@@ -188,105 +222,134 @@ export function LibraryView({ shows }: { shows: ShowSummary[] }) {
         </section>
       )}
 
-      <h2 className="sr-only">All shows</h2>
-      {/* On a phone the selects fold behind one Filters button, so the list starts on the first screen. */}
-      <div className="mb-6 grid grid-cols-[minmax(0,1fr)_auto] gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <label className="relative block sm:col-span-3 lg:col-span-1">
-          <span className="sr-only">Search shows</span>
-          <input
-            ref={searchRef}
-            className="input pointer-fine:pr-14"
-            type="search"
-            name="q"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="Search…"
-            aria-keyshortcuts="Control+F Meta+F"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => {
-              // Nothing matches: Enter is the same as pressing the "Add as a new show" button.
-              if (e.key === "Enter" && owner && filtered.length === 0 && q.trim().length >= 2) router.push(`/add?q=${encodeURIComponent(q.trim())}`);
-            }}
-          />
-          {/* The shortcut, for keyboards only; it steps aside once there's text (and the field's own clear button). */}
-          {!q && (
-            <kbd aria-hidden className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-border px-1.5 py-px font-sans text-xs text-muted pointer-fine:block">
-              {findKey}
-            </kbd>
-          )}
-        </label>
-        <button type="button" className="btn sm:hidden" aria-expanded={filtersOpen} aria-controls="filters" onClick={() => setFiltersOpen((o) => !o)}>
-          <Funnel size={16} aria-hidden />
-          Filters{activeFilters > 0 && <span className="tabular-nums text-muted">{activeFilters}</span>}
-        </button>
-        <div id="filters" className={`${filtersOpen ? "grid" : "hidden"} col-span-2 grid-cols-2 gap-3 sm:contents`}>
-          <Select label="Status" value={status} onChange={setStatus} options={options.status} all="Any status" />
-          <Select label="Type" value={type} onChange={setType} options={options.type} all="Any type" />
-          <Select label="Genre" value={genre} onChange={setGenre} options={options.genre} all="Any genre" />
-          <label className="block min-w-0">
-            <span className="sr-only">Sort by</span>
-            <select className="input" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-              {SORTS.map((s) => (
-                <option key={s.value} value={s.value}>Sort: {s.label}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-      </div>
+      <section aria-labelledby="field">
+        <Reveal stagger>
+          <div className="mb-6 flex items-end justify-between gap-4">
+            <h2 id="field" className="h2">The field</h2>
+            {/* The words are for screen readers; the sighted count is a board figure: 086 / 112 while filtering, 112 otherwise. */}
+            <p className="shrink-0 pb-1" aria-live="polite">
+              <span className="sr-only">{filtering ? `${filtered.length} of ${plural(shows.length, "show")}` : plural(shows.length, "show")}</span>
+              <span aria-hidden="true" className="timing text-[1.125rem]">{filtering ? `${pad3(filtered.length)} / ${pad3(shows.length)}` : pad3(shows.length)}</span>
+            </p>
+          </div>
 
-      <p className="mb-4 text-sm text-muted" aria-live="polite">
-        {filtering ? `${filtered.length} of ${plural(shows.length, "show")}` : plural(shows.length, "show")}
-      </p>
+          {/* Registration console. On a phone the selects fold behind one Filters button, so the list starts on the first screen. */}
+          <div className="console mb-10 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4 sm:grid-cols-4 lg:grid-cols-12">
+            <label className="block min-w-0 sm:col-span-4 lg:col-span-4">
+              <span className="label">Search shows</span>
+              <span className="relative block">
+                <input
+                  ref={searchRef}
+                  className="input pointer-fine:pr-20"
+                  type="search"
+                  name="q"
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-keyshortcuts="Control+F Meta+F"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  onKeyDown={(e) => {
+                    // Nothing matches: Enter is the same as pressing the "Add as a new show" button.
+                    if (e.key === "Enter" && owner && filtered.length === 0 && q.trim().length >= 2) router.push(`/add?q=${encodeURIComponent(q.trim())}`);
+                  }}
+                />
+                {/* The shortcut, for keyboards only; it steps aside once there's text (and the field's own clear button). */}
+                {!q && (
+                  <kbd aria-hidden className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 border-2 border-border px-1.5 py-px font-sans text-xs text-muted pointer-fine:block">
+                    {findKey}
+                  </kbd>
+                )}
+              </span>
+            </label>
+            <button type="button" className="btn sm:hidden" aria-expanded={filtersOpen} aria-controls="filters" onClick={() => setFiltersOpen((o) => !o)}>
+              <Funnel size={16} aria-hidden />
+              Filters{activeFilters > 0 && <span className="timing text-muted">{activeFilters}</span>}
+            </button>
+            <div id="filters" className={`${filtersOpen ? "grid" : "hidden"} col-span-2 grid-cols-2 gap-4 sm:contents`}>
+              <Select label="Status" value={status} onChange={setStatus} options={options.status} all="Any status" />
+              <Select label="Type" value={type} onChange={setType} options={options.type} all="Any type" />
+              <Select label="Genre" value={genre} onChange={setGenre} options={options.genre} all="Any genre" />
+              <label className="block min-w-0 lg:col-span-2">
+                <span className="label">Sort by</span>
+                <select className="input" name="sort" autoComplete="off" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+                  {SORTS.map((s) => (
+                    <option key={s.value} value={s.value}>{s.label}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </div>
+        </Reveal>
 
-      {filtered.length === 0 ? (
-        <div className="flex flex-col items-center gap-4 rounded-lg border border-dashed border-border p-10 text-center">
-          <p className="text-muted">No shows match.</p>
-          {/* Owner only: carry the search over to the Add page, which runs it on TVmaze right away. */}
-          {owner && q.trim().length >= 2 && (
-            <>
-              <Link href={`/add?q=${encodeURIComponent(q.trim())}`} className="btn btn-primary max-w-full">
-                <span className="truncate">Add “{q.trim()}” as a new show</span>
-              </Link>
-              <p className="text-xs text-muted">or press Enter</p>
-            </>
-          )}
-        </div>
-      ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((s) => (
-            // Cards off screen skip layout and paint until they scroll near. The 4px of padding, taken back by the
-            // negative margin, keeps the focus ring inside the paint box that content-visibility clips to.
-            <li key={s.slug} className="-m-1 p-1 [contain-intrinsic-size:auto_10rem] [content-visibility:auto]">
-              <Link href={`/show/${s.slug}`} className="flex h-full gap-4 rounded-lg border border-border bg-panel p-3 transition-colors hover:border-muted">
-                <Poster url={s.poster} name={s.name} className="w-20 shrink-0 self-start" />
-                <div className="flex min-w-0 flex-1 flex-col">
-                <div className="mb-1 flex items-start justify-between gap-3">
-                  <h3 className="min-w-0 text-base leading-tight font-bold break-words">{s.name}</h3>
-                  {s.top && <span className="shrink-0 rounded bg-ok px-1.5 py-0.5 text-xs font-bold text-ink" title="Top pick">#{Number(s.top)}</span>}
-                </div>
-                <p className="mb-3 text-sm text-muted">
-                  {[s.type, yearLabel(s)].filter(Boolean).join(", ")}
-                </p>
-                <div className="mt-auto">
-                  <div className="mb-2.5 flex flex-wrap items-center gap-2">
-                    <StatusChip status={s.status} />
-                    {s.score !== undefined && <span className="inline-flex items-center gap-1 text-sm tabular-nums text-text" title="My score"><Star size={12} weight="fill" aria-hidden /><span className="sr-only">My score </span>{score1(s.score)}</span>}
-                    {s.imdb !== undefined && <span className="text-sm text-muted tabular-nums" title="IMDb">IMDb {score1(s.imdb)}</span>}
-                  </div>
-                  {s.progress.source !== "none" && (
-                    <>
-                      <ProgressBar progress={s.progress} status={s.status} label={`${s.name} progress`} splits={s.splits} />
-                      <p className="mt-1.5 min-h-4 text-xs text-muted">{courseText(s.progress, s.distance)}</p>
-                    </>
-                  )}
-                </div>
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+        {filtered.length === 0 ? (
+          <div className="flex flex-col items-center gap-4 border-2 border-dashed border-field-edge p-10 text-center">
+            <p className="body-l">No shows match.</p>
+            <button type="button" className="btn" onClick={clearFilters}>Clear filters</button>
+            {/* Owner only: carry the search over to the Add page, which runs it on TVmaze right away. */}
+            {owner && q.trim().length >= 2 && (
+              <>
+                <Link href={`/add?q=${encodeURIComponent(q.trim())}`} className="btn btn-primary max-w-full">
+                  <span className="truncate">Add “{q.trim()}” as a new show</span>
+                </Link>
+                <p className="caption text-muted">or press Enter</p>
+              </>
+            )}
+          </div>
+        ) : (
+          <Reveal as="ul" stagger delay={120} className="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-6 sm:grid-cols-2 sm:gap-x-6 lg:grid-cols-3">
+            {filtered.map((s) => {
+              const bib = bibs[s.slug];
+              const top = s.top ? Number(s.top) : undefined;
+              const foot = s.progress.source !== "none";
+              return (
+                <li key={s.slug} className="card-cell">
+                  <Link href={`/show/${s.slug}`} className="card hard flex h-full flex-col gap-4">
+                    {bib !== undefined && (
+                      <span aria-hidden="true" className="absolute top-[-10px] right-3 z-[var(--z-pin)]">
+                        <Bib size="md" bandTone={top ? "gold" : "primary"} rotate={tilt(bib)}>{bib}</Bib>
+                      </span>
+                    )}
+                    <div className="flex gap-4">
+                      <Poster url={s.poster} name={s.name} className="w-[88px] shrink-0 self-start" />
+                      <div className="flex min-w-0 flex-1 flex-col pr-16">
+                        <h3 className="h3 max-[359px]:text-[1.375rem]">
+                          {s.name}
+                          {top && <span className="sr-only"> (Top pick {top})</span>}
+                        </h3>
+                        <span className="caption mt-1.5 block text-muted">{[s.type, yearLabel(s)].filter(Boolean).join(", ")}</span>
+                        <span className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-2 pt-3">
+                          <StatusChip status={s.status} />
+                          {s.score !== undefined && (
+                            <span className="inline-flex items-center gap-1" title="My score">
+                              <Star size={12} weight="fill" aria-hidden />
+                              <span className="sr-only">My score </span>
+                              <span className="timing">{score1(s.score)}</span>
+                            </span>
+                          )}
+                          {s.imdb !== undefined && (
+                            <span className="caption text-muted" title="IMDb">
+                              IMDb <span className="timing">{score1(s.imdb)}</span>
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                    {foot && (
+                      <span className="card-foot block">
+                        <ProgressBar progress={s.progress} status={s.status} label={`${s.name} progress`} splits={s.splits} run />
+                        <span className="mt-2 flex items-baseline justify-between gap-3">
+                          <span className="caption min-h-[1.0625rem] text-muted">{progressText(s.progress)}</span>
+                          <ToGo show={s} />
+                        </span>
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </Reveal>
+        )}
+      </section>
     </div>
   );
 }

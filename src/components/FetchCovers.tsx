@@ -57,16 +57,16 @@ export function FetchCovers({ missing, noIcon, noRuntime = [] }: { missing: Item
   const problems = outcomes?.list.filter((o) => o.status !== "set" && o.status !== "has") ?? [];
 
   return (
-    <section aria-label="Covers and runtimes" className="mb-8 flex flex-col gap-3 rounded-lg border border-accent/40 bg-panel p-4">
+    <section aria-label="Covers and runtimes" className="mb-12 flex flex-col gap-4 border-2 border-primary bg-panel p-4">
       {outcomes && (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm">{`Added ${plural(set, outcomes.kind === "covers" ? "cover" : outcomes.kind === "icons" ? "icon" : "runtime")}.`}</p>
+          <p className="text-[0.9375rem]">{`Added ${plural(set, outcomes.kind === "covers" ? "cover" : outcomes.kind === "icons" ? "icon" : "runtime")}.`}</p>
           <button className="btn" onClick={() => setOutcomes(null)}>Dismiss</button>
         </div>
       )}
       {!outcomes && missing.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm">{plural(missing.length, "show")} without a cover.</p>
+          <p className="text-[0.9375rem]">{plural(missing.length, "show")} without a cover.</p>
           <button className="btn btn-primary" onClick={() => run("covers")} disabled={running !== null}>
             {running === "covers" ? `Getting covers… ${done} of ${total}` : "Get covers from TVmaze"}
           </button>
@@ -74,7 +74,7 @@ export function FetchCovers({ missing, noIcon, noRuntime = [] }: { missing: Item
       )}
       {!outcomes && noIcon.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm">{plural(noIcon.length, "show")} with a cover but no Notion icon.</p>
+          <p className="text-[0.9375rem]">{plural(noIcon.length, "show")} with a cover but no Notion icon.</p>
           <button className="btn btn-primary" onClick={() => run("icons")} disabled={running !== null}>
             {running === "icons" ? `Adding icons… ${done} of ${total}` : "Use covers as Notion icons"}
           </button>
@@ -82,20 +82,20 @@ export function FetchCovers({ missing, noIcon, noRuntime = [] }: { missing: Item
       )}
       {!outcomes && noRuntime.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm">{plural(noRuntime.length, "show")} without a runtime, so their course length in hours is unknown.</p>
+          <p className="text-[0.9375rem]">{plural(noRuntime.length, "show")} without a runtime, so their course length in hours is unknown.</p>
           <button className="btn btn-primary" onClick={() => run("runtimes")} disabled={running !== null}>
             {running === "runtimes" ? `Getting runtimes… ${done} of ${total}` : "Get runtimes from TVmaze"}
           </button>
         </div>
       )}
       {running && (
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-well" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
-          <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${(done / total) * 100}%` }} />
+        <div className="h-2 w-full overflow-hidden bg-well" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
+          <div className="h-full bg-primary transition-[width]" style={{ width: `${(done / total) * 100}%` }} />
         </div>
       )}
       {problems.length > 0 && (
-        <div className="text-sm text-muted">
-          <p className="mb-1">Couldn&apos;t match these. Open one and use <strong className="font-semibold text-text">Fill episodes</strong> to pick the right show, which also adds its cover and runtime:</p>
+        <div className="text-[0.9375rem] text-muted">
+          <p className="mb-1">Couldn&rsquo;t match these. Open one and use <strong className="font-semibold text-text">Fill episodes</strong> to pick the right show, which also adds its cover and runtime:</p>
           <ul className="list-disc pl-5">
             {problems.map((p) => (
               <li key={p.name}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Warning } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { describeRule, watchedRule } from "@/lib/fill";
@@ -79,10 +80,10 @@ export function FillEpisodes({ slug, name, tvmazeId, hasEpisodes, status, season
         {(phase === "idle" || phase === "done") && (
           <button className={`btn ${hasEpisodes ? "" : "btn-primary"}`} onClick={start}>{label}</button>
         )}
-        {phase === "done" && <span role="status" className="text-sm text-ok">{note}</span>}
+        {phase === "done" && <span role="status" className="text-sm font-semibold text-gold-text">{note}</span>}
       </div>
       {phase === "idle" && !hasEpisodes && (
-        <p className="mt-2 text-sm text-muted">Gets every season and episode from TVmaze and creates them in your Episodes database.</p>
+        <p className="caption mt-2 text-muted">Gets every season and episode from TVmaze and creates them in your Episodes database.</p>
       )}
 
       {phase === "searching" && (
@@ -94,33 +95,33 @@ export function FillEpisodes({ slug, name, tvmazeId, hasEpisodes, status, season
       {phase === "choosing" && (
         <div className="mt-3">
           <form
-            className="mb-3 flex gap-2"
+            className="mb-4 flex items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               if (query.trim().length >= 2) search(query.trim());
             }}
           >
             <label className="min-w-0 flex-1">
-              <span className="sr-only">Search TVmaze</span>
-              <input className="input" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <span className="label">Search TVmaze</span>
+              <input className="input" type="search" name="q" autoComplete="off" spellCheck={false} value={query} onChange={(e) => setQuery(e.target.value)} />
             </label>
             <button className="btn">Search</button>
           </form>
-          {results.length === 0 && !error && <p className="text-sm text-muted">No match for “{query}”. Try another spelling.</p>}
+          {results.length === 0 && !error && <p className="caption text-muted">No match for “{query}”. Try another spelling.</p>}
           {results.length > 0 && (
             <fieldset>
-              <legend className="mb-2 text-sm text-muted">Which one is it?</legend>
+              <legend className="label">Which one is it?</legend>
               <ul className="flex flex-col gap-2">
                 {results.map((c) => (
                   <li key={c.id}>
-                    <label className={`flex cursor-pointer items-center gap-3 rounded-md border p-2.5 transition-colors ${picked === c.id ? "border-accent bg-accent/5" : "border-border hover:border-muted"}`}>
-                      <input type="radio" name="tvmaze" className="accent-[var(--accent)]" checked={picked === c.id} onChange={() => setPicked(c.id)} />
+                    <label className={`flex min-h-11 cursor-pointer items-center gap-3 border-2 p-2.5 ${picked === c.id ? "border-primary bg-primary/10" : "border-border"}`}>
+                      <input type="radio" name="tvmaze" className="choice" checked={picked === c.id} onChange={() => setPicked(c.id)} />
                       <CandidateInfo c={c} />
                     </label>
                   </li>
                 ))}
               </ul>
-              <p className="mt-3 text-sm text-muted">{describeRule(watchedRule({ status, seasons, currentSeason, lastWatchedEpisode }))}</p>
+              <p className="caption mt-3 text-muted">{describeRule(watchedRule({ status, seasons, currentSeason, lastWatchedEpisode }))}</p>
               <div className="mt-3 flex gap-2">
                 <button className="btn btn-primary" disabled={picked === undefined} onClick={() => run(picked)}>Fill with this one</button>
                 <button className="btn" onClick={() => setPhase("idle")}>Cancel</button>
@@ -140,7 +141,12 @@ export function FillEpisodes({ slug, name, tvmazeId, hasEpisodes, status, season
         </div>
       )}
 
-      {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="field-error mt-3 flex items-center gap-1.5">
+          <Warning size={16} weight="fill" aria-hidden />
+          {error}
+        </p>
+      )}
     </section>
   );
 }
